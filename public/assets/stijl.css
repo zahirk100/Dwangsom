@@ -195,6 +195,11 @@ a { color: var(--blauw-600); text-underline-offset: 3px; text-decoration-color: 
 .knop--primair:hover { background: var(--actie-donker); }
 .knop--zacht { background: var(--vlak); color: var(--tekst); border-color: var(--rand-sterk); }
 .knop--zacht:hover { border-color: var(--actie); color: var(--actie-donker); }
+/* WhatsApp-groen, maar donkerder dan het logo: wit op #25d366 is te slecht leesbaar. */
+.knop--whatsapp { background: #14804a; color: #fff; gap: 10px; }
+.knop--whatsapp:hover { background: #0f6b3d; color: #fff; }
+.knop--whatsapp svg { flex: 0 0 auto; }
+.hero__wa-uitleg { margin: -4px 0 10px; font-size: .92rem; color: var(--tekst-zacht); }
 .knop--stil { background: transparent; color: var(--tekst-zacht); padding: 10px 14px; }
 .knop--stil:hover { background: var(--grijs-100); color: var(--tekst); }
 .knop--klein { padding: 8px 13px; font-size: .88rem; }

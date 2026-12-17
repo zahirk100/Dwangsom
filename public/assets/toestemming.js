@@ -228,20 +228,47 @@ function laadPixel(id) {
  */
 const GOOGLE_ADS_ID = /^AW-\d{6,15}$/;
 const GOOGLE_CONVERSIE = /^AW-\d{6,15}\/[A-Za-z0-9_-]{4,64}$/;
+const GOOGLE_TAG_ID = /^(GTM|GT|G)-[A-Z0-9]{4,12}$/;
+
+/**
+ * Pagina's waar iemand zijn brief, naam of nummers invult of te zien krijgt.
+ *
+ * Een container van Google kan later tags krijgen die zelf velden uit een
+ * formulier lezen (zoals "verbeterde conversies"). Wat er in die container
+ * staat, beheren we in Google en niet hier. Daarom komt Google op deze
+ * pagina's helemaal niet, ook niet met toestemming. Voor de advertenties is
+ * dat geen verlies: die sturen op de WhatsApp-knop op de landingspagina's.
+ */
+const ZONDER_GOOGLE = [
+  '/aanvraag', '/aanvraag-nieuw', '/aanvraag-klassiek', '/aanmelden',
+  '/start', '/uwv-te-laat', '/mijn', '/beheer',
+];
 
 let googleGeladen = false;
 let googleActief = false;
 let googleWhatsapp = '';
 
+function laadScript(adres) {
+  const tag = document.createElement('script');
+  tag.async = true;
+  tag.src = adres;
+  document.head.append(tag);
+}
+
 /**
- * De tag van Google Ads, pas na een akkoord.
+ * De tags van Google, pas na een akkoord.
  *
- * Omdat hij alleen na "Akkoord" wordt geladen, staat de toestemming meteen op
+ * Omdat ze alleen na "Akkoord" worden geladen, staat de toestemming meteen op
  * ja voor wat we nodig hebben om een conversie te tellen. Persoonlijke
  * advertenties staan bewust uit: wie op deze site komt, wacht op een
  * uitkering, en daar hoort Google geen doelgroep van te maken.
+ *
+ * Twee onderdelen, allebei optioneel:
+ *   - adsId: Google Ads zelf, voor de conversie van de WhatsApp-knop.
+ *   - tagId: de container die Google Ads aanmaakt (GTM-...), zodat in Google
+ *     te zien is wat hij registreert.
  */
-function laadGoogle(adsId) {
+function laadGoogle(adsId, tagId) {
   window.dataLayer = window.dataLayer || [];
   // gtag moet `arguments` doorgeven, geen array: zo verwacht Google het.
   window.gtag = function gtag() { window.dataLayer.push(arguments); }; // eslint-disable-line prefer-rest-params
@@ -252,13 +279,20 @@ function laadGoogle(adsId) {
     analytics_storage: 'denied',
   });
   window.gtag('js', new Date());
-  window.gtag('config', adsId, { allow_ad_personalization_signals: false });
-
-  const tag = document.createElement('script');
-  tag.async = true;
-  tag.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(adsId)}`;
-  document.head.append(tag);
+  if (adsId) {
+    window.gtag('config', adsId, { allow_ad_personalization_signals: false });
+    laadScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(adsId)}`);
+  }
+  if (tagId) {
+    const bestand = tagId.startsWith('GTM-') ? 'gtm.js' : 'gtag/js';
+    laadScript(`https://www.googletagmanager.com/${bestand}?id=${encodeURIComponent(tagId)}`);
+  }
   googleGeladen = true;
+}
+
+function zonderGooglePagina() {
+  const pad = location.pathname.replace(/\/+$/, '') || '/';
+  return ZONDER_GOOGLE.includes(pad);
 }
 
 /**
@@ -386,7 +420,9 @@ async function start() {
   const ruwConversie = String(instellingen.GOOGLE_ADS_WHATSAPP || '').trim();
   googleWhatsapp = adsId && GOOGLE_CONVERSIE.test(ruwConversie) && ruwConversie.startsWith(`${adsId}/`)
     ? ruwConversie : '';
-  if (!id && !adsId) return;             // niets ingesteld, dan ook geen vraag
+  const ruwTagId = String(instellingen.GOOGLE_TAG_ID || '').trim();
+  const tagId = GOOGLE_TAG_ID.test(ruwTagId) ? ruwTagId : '';
+  if (!id && !adsId && !tagId) return;   // niets ingesteld, dan ook geen vraag
   testcode = String(instellingen.META_TEST_EVENT_CODE || '').trim();
   const overal = String(instellingen.META_PIXEL_OVERAL || '') === '1';
 
@@ -397,8 +433,8 @@ async function start() {
       actief = true;
       metaGebeurtenis('PageView');
     }
-    if (adsId) {
-      if (!googleGeladen) laadGoogle(adsId);
+    if ((adsId || tagId) && !zonderGooglePagina()) {
+      if (!googleGeladen) laadGoogle(adsId, tagId);
       googleActief = true;
     }
     luisterNaarContact();

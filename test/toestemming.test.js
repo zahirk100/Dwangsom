@@ -67,7 +67,7 @@ test('de pixel wordt pas opgehaald nadat iemand ja zegt', () => {
 test('zonder ingesteld pixel- of Google-nummer gebeurt er helemaal niets', () => {
   // Geen nummer betekent geen pixel, geen Google én geen toestemmingsvraag:
   // anders vraag je mensen om toestemming voor iets wat er niet is.
-  assert.match(script, /if \(!id && !adsId\) return;/);
+  assert.match(script, /if \(!id && !adsId && !tagId\) return;/);
 });
 
 test('automatische geavanceerde matching staat uit', () => {
@@ -184,15 +184,26 @@ test('geen enkele pagina laadt de tag van Google rechtstreeks', async () => {
 test('de tag van Google wordt pas opgehaald nadat iemand ja zegt', () => {
   const laadFunctie = /function laadGoogle\([\s\S]*?\n}/.exec(script);
   assert.ok(laadFunctie, 'laadGoogle hoort te bestaan');
-  assert.match(laadFunctie[0], /googletagmanager\.com/);
-  const voorkomens = script.match(/googletagmanager\.com/g) || [];
-  assert.equal(voorkomens.length, 1, 'het adres van Google hoort op één plek te staan');
-  assert.match(script, /const aanzetten = \(\) => \{[\s\S]*?laadGoogle\(adsId\)/);
+  const binnen = (laadFunctie[0].match(/googletagmanager\.com/g) || []).length;
+  const overal = (script.match(/googletagmanager\.com/g) || []).length;
+  assert.ok(binnen > 0, 'laadGoogle hoort de tag van Google te laden');
+  assert.equal(overal, binnen, 'het adres van Google hoort alleen in laadGoogle te staan');
+  assert.match(script, /const aanzetten = \(\) => \{[\s\S]*?laadGoogle\(adsId, tagId\)/);
   // En ook voor Google geldt de regel van de gevoelige pagina's: die staat
   // vóór het laden, in dezelfde functie.
   const aanzetten = /const aanzetten = \(\) => \{[\s\S]*?\n {2}\};/.exec(script)[0];
   assert.ok(aanzetten.indexOf('gevoeligePagina()') < aanzetten.indexOf('laadGoogle'),
     'de gevoelige pagina\'s horen vóór Google te worden tegengehouden');
+  assert.ok(aanzetten.indexOf('zonderGooglePagina()') < aanzetten.indexOf('laadGoogle'),
+    'op pagina\'s met een formulier hoort Google niet te laden');
+});
+
+test('op pagina\'s waar iemand gegevens invult, komt Google niet', () => {
+  const lijst = /const ZONDER_GOOGLE = \[([\s\S]*?)\];/.exec(script);
+  assert.ok(lijst, 'er hoort een lijst te staan met pagina\'s zonder Google');
+  for (const pad of ['/aanvraag', '/aanmelden', '/start', '/uwv-te-laat', '/mijn', '/beheer']) {
+    assert.ok(lijst[1].includes(`'${pad}'`), `${pad} hoort in de lijst`);
+  }
 });
 
 test('Google mag geen persoonlijke advertenties maken van onze bezoekers', () => {
@@ -222,16 +233,21 @@ test('de server geeft de Google-nummers door uit de omgeving', async () => {
   try {
     delete process.env.GOOGLE_ADS_ID;
     delete process.env.GOOGLE_ADS_WHATSAPP;
+    delete process.env.GOOGLE_TAG_ID;
     const zonder = await (await haal('/api/instellingen')).json();
     assert.equal(zonder.GOOGLE_ADS_ID, '');
     assert.equal(zonder.GOOGLE_ADS_WHATSAPP, '');
+    assert.equal(zonder.GOOGLE_TAG_ID, '');
 
     process.env.GOOGLE_ADS_ID = 'AW-123456789';
     process.env.GOOGLE_ADS_WHATSAPP = 'AW-123456789/AbCdEf';
     const met = await (await haal('/api/instellingen')).json();
     assert.equal(met.GOOGLE_ADS_ID, 'AW-123456789');
     assert.equal(met.GOOGLE_ADS_WHATSAPP, 'AW-123456789/AbCdEf');
+    process.env.GOOGLE_TAG_ID = 'GTM-ABC1234';
+    assert.equal((await (await haal('/api/instellingen')).json()).GOOGLE_TAG_ID, 'GTM-ABC1234');
   } finally {
+    delete process.env.GOOGLE_TAG_ID;
     for (const [sleutel, waarde] of [['GOOGLE_ADS_ID', eerder.id], ['GOOGLE_ADS_WHATSAPP', eerder.wa]]) {
       if (waarde === undefined) delete process.env[sleutel];
       else process.env[sleutel] = waarde;

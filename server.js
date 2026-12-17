@@ -243,6 +243,9 @@ async function publiekeApi(req, res, url) {
       // ook niet in de code. Zonder waarde laadt er niets van Google.
       GOOGLE_ADS_ID: process.env.GOOGLE_ADS_ID || '',
       GOOGLE_ADS_WHATSAPP: process.env.GOOGLE_ADS_WHATSAPP || '',
+      // De container die Google Ads zelf aanmaakt (GTM-...). Laadt net als de
+      // rest pas na toestemming, en niet op pagina's met een formulier.
+      GOOGLE_TAG_ID: process.env.GOOGLE_TAG_ID || '',
     });
   }
 
