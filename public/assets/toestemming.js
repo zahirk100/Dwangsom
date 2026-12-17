@@ -15,6 +15,12 @@
  * Onze eigen tellingen (assets/meting.js) blijven los hiervan draaien. Die
  * zetten niets op het apparaat en gaan nergens heen, dus daar is geen
  * toestemming voor nodig en die horen dus ook niet achter deze vraag te staan.
+ *
+ * Sinds we ook op Google adverteren, staat de tag van Google Ads achter
+ * dezelfde vraag, met dezelfde regels: pas laden na "Akkoord", niet op de
+ * gevoelige pagina's, en er gaat niets over de persoon of de zaak mee. Google
+ * krijgt alleen te horen dát iemand op de WhatsApp-knop tikte, zodat we zien
+ * welke zoekwoorden gesprekken opleveren.
  */
 
 const SLEUTEL = 'nb-toestemming';
@@ -22,8 +28,11 @@ const SLEUTEL = 'nb-toestemming';
 /**
  * Verandert er iets wezenlijks aan wat we vragen, dan hoort de vraag opnieuw
  * gesteld te worden. Een oude "ja" dekt geen nieuwe partij of nieuw doel.
+ *
+ * Versie 2: Google is erbij gekomen. Wie eerder ja zei tegen alleen Facebook,
+ * krijgt de vraag dus opnieuw.
  */
-const VERSIE = 1;
+const VERSIE = 2;
 
 /**
  * Pagina's waar de pixel niet komt, ook niet met toestemming.
@@ -142,7 +151,7 @@ function bouwBanner(opKeuze) {
         <strong id="toestemming-kop">Mogen wij meten hoe je onze site gebruikt?</strong>
         <p>
           Wij willen graag weten of onze advertenties werken. Daarvoor zetten wij
-          een cookie van Facebook. Die onthoudt dat jij op onze site bent geweest.
+          cookies van Facebook en Google. Die onthouden dat jij op onze site bent geweest.
           Jouw brief, je gegevens en waar je op wacht gaan nooit mee.
         </p>
         <p class="nb-toestemming__klein">
@@ -208,6 +217,63 @@ function laadPixel(id) {
   window.fbq('set', 'autoConfig', false, id);
   window.fbq('init', id);
   geladen = true;
+}
+
+// ------------------------------------------------------ Google Ads ---------
+
+/**
+ * Hoe de nummers van Google eruitzien. Wat hier niet aan voldoet, wordt niet
+ * gebruikt: een typefout in de omgeving mag nooit een half werkende tag of een
+ * vreemd adres in de pagina opleveren.
+ */
+const GOOGLE_ADS_ID = /^AW-\d{6,15}$/;
+const GOOGLE_CONVERSIE = /^AW-\d{6,15}\/[A-Za-z0-9_-]{4,64}$/;
+
+let googleGeladen = false;
+let googleActief = false;
+let googleWhatsapp = '';
+
+/**
+ * De tag van Google Ads, pas na een akkoord.
+ *
+ * Omdat hij alleen na "Akkoord" wordt geladen, staat de toestemming meteen op
+ * ja voor wat we nodig hebben om een conversie te tellen. Persoonlijke
+ * advertenties staan bewust uit: wie op deze site komt, wacht op een
+ * uitkering, en daar hoort Google geen doelgroep van te maken.
+ */
+function laadGoogle(adsId) {
+  window.dataLayer = window.dataLayer || [];
+  // gtag moet `arguments` doorgeven, geen array: zo verwacht Google het.
+  window.gtag = function gtag() { window.dataLayer.push(arguments); }; // eslint-disable-line prefer-rest-params
+  window.gtag('consent', 'default', {
+    ad_storage: 'granted',
+    ad_user_data: 'granted',
+    ad_personalization: 'denied',
+    analytics_storage: 'denied',
+  });
+  window.gtag('js', new Date());
+  window.gtag('config', adsId, { allow_ad_personalization_signals: false });
+
+  const tag = document.createElement('script');
+  tag.async = true;
+  tag.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(adsId)}`;
+  document.head.append(tag);
+  googleGeladen = true;
+}
+
+/**
+ * Iemand tikte op een WhatsApp-knop.
+ *
+ * Alleen het conversienummer gaat mee, verder niets: geen pagina-inhoud, geen
+ * instantie, geen uitkering. Zonder akkoord of zonder ingesteld nummer gebeurt
+ * er niets.
+ */
+export function googleWhatsappConversie() {
+  if (!googleActief || !googleWhatsapp) return false;
+  try {
+    window.gtag('event', 'conversion', { send_to: googleWhatsapp, transport_type: 'beacon' });
+  } catch { /* een meting mag nooit iets op het scherm kosten */ }
+  return true;
 }
 
 /** Instellingen die alleen de server weet. */
@@ -287,11 +353,21 @@ window.nbMeta = metaGebeurtenis;
  * Gedelegeerd, zodat het ook werkt voor knoppen die er later bij komen, en
  * zonder dat elke pagina er iets voor hoeft te doen.
  */
+let luistert = false;
+
 function luisterNaarContact() {
+  if (luistert) return;
+  luistert = true;
   document.addEventListener('click', (gebeurtenis) => {
     const link = gebeurtenis.target.closest
-      && gebeurtenis.target.closest('a[href^="tel:"], a[href^="mailto:"], a[href*="wa.me"], a[href="/contact"]');
-    if (link) metaGebeurtenis('Contact');
+      && gebeurtenis.target.closest('a[href^="tel:"], a[href^="mailto:"], a[href*="wa.me"], a[href*="api.whatsapp.com"], a[href="/contact"]');
+    if (!link) return;
+    metaGebeurtenis('Contact');
+    // Voor Google tellen alleen de WhatsApp-knoppen: dat is het gesprek waar
+    // de advertenties op sturen.
+    if (/wa\.me|api\.whatsapp\.com/.test(link.getAttribute('href') || '')) {
+      googleWhatsappConversie();
+    }
   }, { capture: true });
 }
 
@@ -305,15 +381,26 @@ function gevoeligePagina() {
 async function start() {
   const instellingen = await haalInstellingen();
   const id = String(instellingen.META_PIXEL_ID || '').trim();
-  if (!id) return;                       // geen pixel ingesteld, geen vraag
+  const ruwAdsId = String(instellingen.GOOGLE_ADS_ID || '').trim();
+  const adsId = GOOGLE_ADS_ID.test(ruwAdsId) ? ruwAdsId : '';
+  const ruwConversie = String(instellingen.GOOGLE_ADS_WHATSAPP || '').trim();
+  googleWhatsapp = adsId && GOOGLE_CONVERSIE.test(ruwConversie) && ruwConversie.startsWith(`${adsId}/`)
+    ? ruwConversie : '';
+  if (!id && !adsId) return;             // niets ingesteld, dan ook geen vraag
   testcode = String(instellingen.META_TEST_EVENT_CODE || '').trim();
   const overal = String(instellingen.META_PIXEL_OVERAL || '') === '1';
 
   const aanzetten = () => {
     if (!overal && gevoeligePagina()) return;
-    if (!geladen) laadPixel(id);
-    actief = true;
-    metaGebeurtenis('PageView');
+    if (id) {
+      if (!geladen) laadPixel(id);
+      actief = true;
+      metaGebeurtenis('PageView');
+    }
+    if (adsId) {
+      if (!googleGeladen) laadGoogle(adsId);
+      googleActief = true;
+    }
     luisterNaarContact();
   };
 

@@ -238,6 +238,11 @@ async function publiekeApi(req, res, url) {
       META_PIXEL_ID: process.env.META_PIXEL_ID || '',
       META_TEST_EVENT_CODE: process.env.META_TEST_EVENT_CODE || '',
       META_PIXEL_OVERAL: process.env.META_PIXEL_OVERAL || '',
+      // Google Ads: het account (AW-...) en de conversie voor een tik op de
+      // WhatsApp-knop (AW-.../label). Net als bij de pixel: geen geheim, maar
+      // ook niet in de code. Zonder waarde laadt er niets van Google.
+      GOOGLE_ADS_ID: process.env.GOOGLE_ADS_ID || '',
+      GOOGLE_ADS_WHATSAPP: process.env.GOOGLE_ADS_WHATSAPP || '',
     });
   }
 

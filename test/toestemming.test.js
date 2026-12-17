@@ -64,10 +64,10 @@ test('de pixel wordt pas opgehaald nadat iemand ja zegt', () => {
     'een nee hoort de pixel definitief tegen te houden');
 });
 
-test('zonder ingesteld pixelnummer gebeurt er helemaal niets', () => {
-  // Geen nummer betekent geen pixel én geen toestemmingsvraag: anders vraag je
-  // mensen om toestemming voor iets wat er niet is.
-  assert.match(script, /if \(!id\) return;/);
+test('zonder ingesteld pixel- of Google-nummer gebeurt er helemaal niets', () => {
+  // Geen nummer betekent geen pixel, geen Google én geen toestemmingsvraag:
+  // anders vraag je mensen om toestemming voor iets wat er niet is.
+  assert.match(script, /if \(!id && !adsId\) return;/);
 });
 
 test('automatische geavanceerde matching staat uit', () => {
@@ -169,6 +169,79 @@ test('de server geeft het pixelnummer door uit de omgeving', async () => {
     if (eerder === undefined) delete process.env.META_PIXEL_ID;
     else process.env.META_PIXEL_ID = eerder;
   }
+});
+
+// ------------------------------------------------------------ Google Ads -
+
+test('geen enkele pagina laadt de tag van Google rechtstreeks', async () => {
+  for (const pad of [...PUBLIEKE_PAGINAS, '/uwv', '/beheer', '/cijfers', '/mijn', '/diagnose']) {
+    const html = await (await haal(pad)).text();
+    assert.ok(!/googletagmanager\.com/.test(html), `${pad} laadt de tag van Google rechtstreeks`);
+    assert.ok(!/gtag\(/.test(html), `${pad} roept gtag aan vanuit de pagina`);
+  }
+});
+
+test('de tag van Google wordt pas opgehaald nadat iemand ja zegt', () => {
+  const laadFunctie = /function laadGoogle\([\s\S]*?\n}/.exec(script);
+  assert.ok(laadFunctie, 'laadGoogle hoort te bestaan');
+  assert.match(laadFunctie[0], /googletagmanager\.com/);
+  const voorkomens = script.match(/googletagmanager\.com/g) || [];
+  assert.equal(voorkomens.length, 1, 'het adres van Google hoort op één plek te staan');
+  assert.match(script, /const aanzetten = \(\) => \{[\s\S]*?laadGoogle\(adsId\)/);
+  // En ook voor Google geldt de regel van de gevoelige pagina's: die staat
+  // vóór het laden, in dezelfde functie.
+  const aanzetten = /const aanzetten = \(\) => \{[\s\S]*?\n {2}\};/.exec(script)[0];
+  assert.ok(aanzetten.indexOf('gevoeligePagina()') < aanzetten.indexOf('laadGoogle'),
+    'de gevoelige pagina\'s horen vóór Google te worden tegengehouden');
+});
+
+test('Google mag geen persoonlijke advertenties maken van onze bezoekers', () => {
+  const laadFunctie = /function laadGoogle\([\s\S]*?\n}/.exec(script)[0];
+  assert.match(laadFunctie, /ad_personalization: 'denied'/);
+  assert.match(laadFunctie, /allow_ad_personalization_signals: false/);
+});
+
+test('naar Google gaat bij een WhatsApp-tik alleen het conversienummer', () => {
+  const stuur = /window\.gtag\('event'[^;]*;/g;
+  const aanroepen = script.match(stuur) || [];
+  assert.equal(aanroepen.length, 1, 'er hoort één plek te zijn waar een conversie naar Google gaat');
+  assert.equal(aanroepen[0],
+    "window.gtag('event', 'conversion', { send_to: googleWhatsapp, transport_type: 'beacon' });");
+});
+
+test('alleen geldige Google-nummers worden gebruikt', () => {
+  assert.match(script, /const GOOGLE_ADS_ID = \/\^AW-\\d\{6,15\}\$\/;/);
+  assert.match(script, /ruwConversie\.startsWith\(`\$\{adsId\}\/`\)/,
+    'de conversie hoort bij hetzelfde account te horen');
+  assert.ok(!/AW-\d{6,}/.test(script.replace(/\/\^AW-[^/]*\//g, '')),
+    'er staat een vast Google-nummer in de code');
+});
+
+test('de server geeft de Google-nummers door uit de omgeving', async () => {
+  const eerder = { id: process.env.GOOGLE_ADS_ID, wa: process.env.GOOGLE_ADS_WHATSAPP };
+  try {
+    delete process.env.GOOGLE_ADS_ID;
+    delete process.env.GOOGLE_ADS_WHATSAPP;
+    const zonder = await (await haal('/api/instellingen')).json();
+    assert.equal(zonder.GOOGLE_ADS_ID, '');
+    assert.equal(zonder.GOOGLE_ADS_WHATSAPP, '');
+
+    process.env.GOOGLE_ADS_ID = 'AW-123456789';
+    process.env.GOOGLE_ADS_WHATSAPP = 'AW-123456789/AbCdEf';
+    const met = await (await haal('/api/instellingen')).json();
+    assert.equal(met.GOOGLE_ADS_ID, 'AW-123456789');
+    assert.equal(met.GOOGLE_ADS_WHATSAPP, 'AW-123456789/AbCdEf');
+  } finally {
+    for (const [sleutel, waarde] of [['GOOGLE_ADS_ID', eerder.id], ['GOOGLE_ADS_WHATSAPP', eerder.wa]]) {
+      if (waarde === undefined) delete process.env[sleutel];
+      else process.env[sleutel] = waarde;
+    }
+  }
+});
+
+test('de vraag noemt Google, en een oude ja voor alleen Facebook vervalt', () => {
+  assert.match(script, /cookies van Facebook en Google/);
+  assert.match(script, /const VERSIE = 2;/);
 });
 
 // -------------------------------------------------------------- de banner -
