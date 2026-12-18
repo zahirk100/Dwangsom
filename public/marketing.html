@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marketing &amp; Intake | NuBeslist</title><meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/merk.svg"><link rel="stylesheet" href="/assets/stijl.css">
+<style>
+main{max-width:1180px;margin:auto;padding:28px 18px 70px} h2{margin:28px 0 12px}
+.filters,.velden{display:flex;flex-wrap:wrap;gap:12px;align-items:end} label{display:grid;gap:4px;font-size:.88rem}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--rand,#cbd5e1);border-radius:8px;background:var(--vlak,#fff);color:inherit}
+button{cursor:pointer;font-weight:600} button:disabled{opacity:.5;cursor:default}
+.primary{background:#1d548c;color:white;border-color:#1d548c}
+.panel{border:1px solid var(--rand,#cbd5e1);padding:16px;border-radius:12px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.metric{font-size:1.55rem;font-weight:750}.muted{color:var(--tekst-zacht,#64748b);font-size:.88rem}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:800px}td,th{padding:10px 8px;text-align:left;border-bottom:1px solid var(--rand,#cbd5e1)}th{white-space:nowrap}td{vertical-align:top}
+#error{color:#a12727} #bericht{min-height:1.4em} .acties{display:flex;flex-wrap:wrap;gap:6px;min-width:210px}
+</style></head><body>
+<header class="balk"><div class="omhulsel balk__inhoud"><a class="merk" href="/beheer"><span class="merk__woord">NuBeslist<span class="merk__punt" aria-hidden="true"></span></span></a><nav><a href="/beheer">Dossiers</a> · <a href="/cijfers">Cijfers</a></nav></div></header>
+<main><h1>Marketing &amp; Intake</h1>
+<p class="muted">Interne registratie. Noteer hier geen namen, telefoonnummers, medische gegevens of chatteksten.</p>
+<form id="filters" class="filters"><label>Vanaf<input name="vanaf" type="date" required></label><label>Tot en met<input name="tot" type="date" required></label><button class="primary">Bekijken</button></form>
+<p id="error" role="alert"></p><p id="bericht" role="status"></p>
+<section id="inhoud" hidden>
+<div id="metrics" class="grid"></div>
+<h2>Advertentieprestaties</h2><p class="muted">Intakes gestart in de gekozen periode, met hun tot nu toe geregistreerde uitkomsten. Kosten zijn alleen de ingevoerde dagkosten; ontbrekende dagen kunnen de CPA onderschatten. Geen gerandomiseerde vergelijking.</p>
+<div id="ads" class="scroll"></div>
+<div id="invoer" hidden>
+<h2>Registreren</h2>
+<div class="panel"><h3>Nieuw gesprek</h3><form id="lead" class="velden">
+<label>Datum gesprek<input name="dag" type="date" required></label><label>Kanaal<select name="bron"></select></label><label>Advertentie-ID (optioneel)<input name="adId" inputmode="numeric" pattern="[0-9]{1,32}" maxlength="32"></label><label>Procedure<select name="procedure"></select></label><button class="primary">Gesprek registreren</button></form></div>
+<div class="panel"><h3>Dagkosten per advertentie</h3><form id="kosten" class="velden"><label>Datum<input name="dag" type="date" required></label><label>Kanaal<select name="bron"><option>meta</option><option>google</option></select></label><label>Advertentie-ID<input name="adId" required inputmode="numeric" pattern="[0-9]{1,32}"></label><label>Bedrag in euro<input name="euro" required type="number" min="0" max="1000000" step=".01"></label><button class="primary">Dagkosten opslaan</button></form><p class="muted">Dezelfde datum en advertentie overschrijven de bestaande dagkosten; geen dubbele telling. Voer alleen bedragen in EUR in.</p></div>
+</div>
+<h2>Intakes</h2><p class="muted">Geschiktheid en indiening worden pas geregistreerd na menselijke controle. Een aanmeldlink aanmaken is nog geen ontvangen aanmelding.</p><div id="leads" class="scroll"></div>
+</section></main>
+<script type="module" src="/assets/marketing.js"></script></body></html>
