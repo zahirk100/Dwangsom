@@ -9,6 +9,7 @@
  */
 
 import http from 'node:http';
+import { LEADS, KOSTEN, dagVan, nieuweIntake, werkIntakeBij, zetDagkosten, vatSamen } from './src/marketing.js';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1230,6 +1231,48 @@ async function beheerApi(req, res, url) {
     ? null
     : stuurFout(res, 403, 'Je account mag alleen meekijken, niet wijzigen.'));
 
+
+  // Afzonderlijke, opt-in marketingmodule. Geen toegang via publiek API-pad.
+  if (url.pathname === '/api/beheer/marketing' || url.pathname === '/api/beheer/marketing/intakes' || url.pathname === '/api/beheer/marketing/kosten' || url.pathname === '/api/beheer/marketing/link') {
+    res.setHeader('Cache-Control', 'no-store');
+    if (process.env.MARKETING_INTAKE !== '1' || BEHEER_OPEN || !opslag.duurzaam) {
+      return stuurFout(res, 503, 'Marketing & Intake is niet geactiveerd of de opslag/sessie is niet geschikt.');
+    }
+    try {
+      if (url.pathname === '/api/beheer/marketing' && req.method === 'GET') {
+        const tot = url.searchParams.get('tot') || dagVan();
+        const vanaf = url.searchParams.get('vanaf') || dagVan(new Date(Date.now() - 29 * 86400000));
+        return stuurJson(res, 200, { ...vatSamen(await opslag.rijen(LEADS), await opslag.rijen(KOSTEN), vanaf, tot), magWijzigen: magWijzigen(ik) });
+      }
+      if (!magWijzigen(ik)) return stuurFout(res, 403, 'Je mag alleen meekijken.');
+      if (req.method === 'POST' && url.pathname === '/api/beheer/marketing/link') {
+        const body = await leesJsonBody(req);
+        const rij = await opslag.rij(LEADS, String(body.id || ''));
+        if (!rij) return stuurFout(res, 404, 'Intake niet gevonden.');
+        if (!rij.stappen.geschikt || rij.gesloten || rij.linkId) return stuurFout(res, 409, 'Alleen een open, geschikt dossier zonder eerdere link kan een link krijgen.');
+        const { token, link } = await maakAanmeldlink(opslag, { soort: 'aanmelding', door: ik.email, notitie: 'Marketing-intake ' + rij.id });
+        await opslag.zetRij(LEADS, rij.id, { ...rij, linkId: link.id });
+        return stuurJson(res, 201, { url: siteUrl(req) + '/aanmelden?t=' + encodeURIComponent(token), verlooptOp: link.verlooptOp });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/beheer/marketing/intakes') {
+        const body = await leesJsonBody(req);
+        return stuurJson(res, 201, await nieuweIntake(opslag, body));
+      }
+      if (req.method === 'PATCH' && url.pathname === '/api/beheer/marketing/intakes') {
+        const body = await leesJsonBody(req);
+        return stuurJson(res, 200, await werkIntakeBij(opslag, String(body.id || ''), body));
+      }
+      if (req.method === 'PUT' && url.pathname === '/api/beheer/marketing/kosten') {
+        return stuurJson(res, 200, await zetDagkosten(opslag, await leesJsonBody(req)));
+      }
+      return stuurFout(res, 405, 'Methode niet toegestaan.');
+    } catch (err) {
+      const status = err.statuscode;
+      return stuurFout(res, [400, 404, 409].includes(status) ? status : 500,
+        [400, 404, 409].includes(status) ? err.message : 'Marketinggegevens konden niet worden verwerkt.');
+    }
+  }
+
   // ----------------------------------------------------- medewerkers ------
 
   if (url.pathname === '/api/beheer/medewerkers' && req.method === 'GET') {
@@ -2032,6 +2075,7 @@ const PAGINAS = {
   '/aanvraag-klassiek': 'aanvraag-klassiek.html',
   '/beheer': 'beheer.html',
   '/cijfers': 'cijfers.html',
+  '/marketing': 'marketing.html',
   // Zelfcontrole van de keten. Bewust zonder login bereikbaar: hij is juist
   // bedoeld voor het moment waarop de rest het niet doet.
   '/diagnose': 'diagnose.html',
