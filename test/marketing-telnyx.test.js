@@ -45,3 +45,18 @@ test('transport never sends without explicit test switch or to any other number'
   assert.equal(await telnyxStuur(active,env.TELNYX_TEST_RECIPIENT,'test',fake),true);
   assert.equal(calls,1);
 });
+test('Redis test adapter claims exactly once across parallel retries',async()=>{
+  const keys=new Map();let calls=0;
+  const opslag={soort:'redis',marketingTemp:async(s,i)=>keys.get(s+':'+i),
+    marketingCAS:async(s,i,prev,next)=>{
+      const key=s+':'+i;
+      if((keys.get(key)?.rev||null)!==prev)return false;
+      keys.set(key,next);return true;
+    }};
+  const active=telnyxConfig({...env,MARKETING_TELNYX_TEST_SEND:'1',TELNYX_API_KEY:'fake'});
+  const e=event({id:'redis-test'});
+  const result=await Promise.all([1,2,3].map(()=>ontvangTelnyx(opslag,e.raw,e.headers,active,async()=>{calls++;return {ok:true};})));
+  assert.equal(calls,1);
+  assert.equal(result.filter(r=>r.dubbel).length,2);
+  assert.equal(result.filter(r=>r.status==='api-geaccepteerd').length,1);
+});
