@@ -1,5 +1,5 @@
 // Telnyx transport and privacy-minimising intake pilot. No production auto-send.
-import { createHmac, createPublicKey, verify } from 'node:crypto';
+import { createHmac, createPublicKey, verify, randomUUID } from 'node:crypto';
 
 const nummer = s => typeof s === 'string' && /^\+[1-9]\d{6,14}$/.test(s);
 const fout = (s,statuscode=400) => Object.assign(new Error(s),{statuscode});
@@ -66,8 +66,38 @@ export async function telnyxStuur(config,recipient,tekst,fetchFn=fetch){
   return true; // accepted, not evidence of delivery
 }
 
-// Serialized within one process (not a distributed lock). Test-only: on Vercel
-// outbound remains blocked until a durable outbox / atomic claim is implemented.
+// Redis preview: claim each incoming message atomically before an outbound
+// request. No ambiguous send is retried. Other contacts remain excluded.
+const TTL=7*24*60*60;
+async function redisTest(opslag,p,echo,id,event,contact,config,fetchFn,now){
+  const events='telnyx-test-event',states='telnyx-test-state';
+  const eventRev=randomUUID();
+  if(!await opslag.marketingCAS(events,event,null,{rev:eventRev,status:'gereserveerd'},TTL))return {verwerkt:false,dubbel:true};
+  let status='concurrent-handoff';
+  // Echo takes priority and retries CAS on contention; regular messages are
+  // not replayed after a concurrency conflict. No last-writer-wins state.
+  for(let i=0;i<(echo?4:1);i++){
+    const old=await opslag.marketingTemp(states,id);
+    const next=echo?{staat:'overdracht',tekst:null}:agentStap(old?.staat||'nieuw',p.body?.text?.body,p.body?.type!=='text'&&!p.body?.text);
+    const {tekst,...structuur}=next;
+    const rev=randomUUID();
+    if(!await opslag.marketingCAS(states,id,old?.rev||null,{...old,...structuur,rev,op:new Date(now).toISOString()},TTL))continue;
+    status='preview';
+    if(tekst&&config.token){
+      // A late manual echo can still race an external API call. Provider E2E
+      // acceptance required before real contacts are supported.
+      const current=await opslag.marketingTemp(states,id);
+      if(current?.rev!==rev)status='handmatig-overgenomen';
+      else try{if(await telnyxStuur(config,contact,tekst,fetchFn))status='api-geaccepteerd';}catch{status='onzeker-niet-herhalen';}
+    }
+    break;
+  }
+  await opslag.marketingCAS(events,event,eventRev,{rev:randomUUID(),status},TTL);
+  return {verwerkt:true,status};
+}
+
+// Local file preview remains serialized within a single process; production
+// serverless send requires the Redis atomic path above.
 let ketting=Promise.resolve();
 export function ontvangTelnyx(opslag,raw,headers,config,fetchFn=fetch,now=Date.now()){
   if(!telnyxSignature(raw,headers,config,now))throw fout('Onbevoegd.',403);
@@ -83,6 +113,7 @@ export function ontvangTelnyx(opslag,raw,headers,config,fetchFn=fetch,now=Date.n
   if(typeof p.id!=='string'||!p.id||p.id.length>200)throw fout('Bericht-ID ontbreekt.');
   const id=hmac(config.pseudonym,'telnyx-test:'+config.number+':'+contact);
   const event=hmac(config.pseudonym,'telnyx-event:'+d.event_type+':'+p.id);
+  if(opslag.soort==='redis'&&opslag.marketingCAS&&opslag.marketingTemp)return redisTest(opslag,p,echo,id,event,contact,config,fetchFn,now);
   const run=ketting.then(async()=>{
     // Only a signed synthetic/test contact can enter here. No dashboard production
     // funnel contamination: use independent collections, not LEADS.
