@@ -1,6 +1,6 @@
 # Marketing & Intake — ontwikkelversie
 
-Standaard uitgeschakeld. Uitsluitend in een geïsoleerde testomgeving met duurzame opslag en een volwaardige medewerkerssessie (geen BEHEER_OPEN): MARKETING_INTAKE=1. Ga naar /marketing. De bestaande Cijfers-module en dossierworkflow blijven staan.
+Handmatige livegang: /marketing is beschikbaar achter een volwaardige medewerkerssessie met tweede factor, vaste sessiesleutel en duurzame opslag (geen BEHEER_OPEN). MARKETING_INTAKE=0 schakelt de module uit. Zonder MARKETING_INTAKE=1 blijven de externe koppelingen uitgeschakeld. De onderstaande release gates gelden voor de automatische onderdelen; verifieer handmatige productie-opslag, rollen en privacy vóór echte registratie. De bestaande Cijfers-module en dossierworkflow blijven staan.
 
 ## Werkend
 - Handmatige intake per kanaal, numeriek advertentie-ID, procedure en mijlpalen.
