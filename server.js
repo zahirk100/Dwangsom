@@ -2088,6 +2088,23 @@ export async function apiHandler(req, res) {
   standaardHeaders(res);
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
+
+  // Optional external scheduler; disabled unless separately configured.
+  // Read-only cost import, not a campaign mutation.
+  if(url.pathname==='/api/taken/marketing-meta'){
+    if(process.env.MARKETING_META_AUTO!=='1'||process.env.MARKETING_INTAKE!=='1'||BEHEER_OPEN||!opslag.duurzaam||!metaConfig())return stuurFout(res,404,'Onbekend API-pad.');
+    const geheim=process.env.MARKETING_CRON_SECRET||'';
+    const a=Buffer.from(String(req.headers.authorization||'').replace(/^Bearer\s+/i,''));
+    const b=Buffer.from(geheim);
+    if(!geheim||a.length!==b.length||!timingSafeEqual(a,b))return stuurFout(res,401,'Geen toegang.');
+    if(req.method!=='GET'&&req.method!=='POST')return stuurFout(res,405,'Methode niet toegestaan.');
+    try{
+      const tot=dagVan(new Date(Date.now()-86400000));
+      const vanaf=dagVan(new Date(Date.now()-7*86400000));
+      return stuurJson(res,200,await importeerMeta(opslag,metaConfig(),{vanaf,tot}));
+    }catch{return stuurFout(res,503,'Meta-import niet voltooid; opnieuw proberen.');}
+  }
+
   // Fail closed on pre-parsed objects: the Meta signature is on exact bytes.
   if (url.pathname === '/api/whatsapp-webhook') {
     const config = whatsappConfig();
