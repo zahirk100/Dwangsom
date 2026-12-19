@@ -50,7 +50,7 @@ function acties(r,protocol){
 async function laden(){
   const q=new URLSearchParams(new FormData($('filters')));
   const d=await api('?'+q);$('inhoud').hidden=false;$('invoer').hidden=!d.magWijzigen;
-  $('integraties').textContent=(d.metaGereed?'Meta API geconfigureerd':'Meta API nog niet geconfigureerd')+' · '+(d.whatsappGereed?'WhatsApp webhook geconfigureerd (nog geen verzendfunctie)':'WhatsApp webhook uitgeschakeld')+(d.laatsteImport?' · Laatste import: '+d.laatsteImport.op+' ('+d.laatsteImport.rijen+' rijen)':'');
+  $('integraties').textContent=(d.metaGereed?'Meta API geconfigureerd':'Meta API nog niet geconfigureerd')+' · '+(d.whatsappGereed?'WhatsApp webhook geconfigureerd (nog geen verzendfunctie)':'WhatsApp webhook uitgeschakeld')+(d.telnyxTestGereed?' · Telnyx testconfiguratie aanwezig':' · Telnyx test uitgeschakeld')+(d.laatsteImport?' · Laatste import: '+d.laatsteImport.op+' ('+d.laatsteImport.rijen+' rijen)':'');
   $('meta-import').hidden=!(d.metaGereed&&d.magImporteren);
   const g=d.groepen, som=k=>g.reduce((a,r)=>a+(r[k]||0),0);
   const betaald=g.filter(r=>['meta','google'].includes(r.bron));
@@ -82,3 +82,19 @@ async function preview(body={}){
 }
 $('preview-start').onclick=()=>mutatie(()=>preview());
 laden().catch(e=>{$('error').textContent=e.message;});
+
+
+let agentStaat='nieuw';
+$('agent-form').onsubmit=async e=>{
+  e.preventDefault();
+  const veld=e.target.elements.invoer;
+  const knop=e.target.querySelector('button');
+  knop.disabled=true;
+  try {
+    const r=await api('/agent-preview','POST',{staat:agentStaat,invoer:veld.value});
+    agentStaat=r.staat; $('agent-reply').textContent=r.tekst||'Geen automatisch antwoord.';
+    veld.value='';
+  } catch(err){$('agent-reply').textContent=err.message;}
+  finally{knop.disabled=false;}
+};
+$('agent-reset').onclick=()=>{agentStaat='nieuw';$('agent-reply').textContent='';$('agent-form').reset();};
