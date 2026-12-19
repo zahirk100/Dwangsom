@@ -24,7 +24,7 @@ async function api(path='',method='GET',body){
 }
 function knop(tekst,actie){const b=el('button',tekst);b.type='button';b.onclick=()=>mutatie(actie);return b;}
 async function mutatie(actie){if(bezig)return;bezig=true;$('error').textContent='';$('bericht').textContent='Bezig…';try{await actie();await laden();}catch(e){$('error').textContent=e.message;}finally{bezig=false;if($('bericht').textContent==='Bezig…')$('bericht').textContent='Gereed.';}}
-function acties(r,protocol){
+function acties(r,protocol,briefcheckGereed){
   const box=el('div');box.className='acties';
   const wijzig=(actie,extra={})=>api('/intakes','PATCH',{id:r.id,actie,...extra});
   const p=el('select');p.setAttribute('aria-label','Procedure');opties(p,procedures);p.value=r.procedure;
@@ -36,6 +36,17 @@ function acties(r,protocol){
     veld.append(summary,el('p',vraag.tekst));
     for(const keuze of vraag.keuzes)veld.append(knop(keuze,()=>api('/intake-actie','POST',{id:r.id,keuze})));
     box.append(veld);
+  }
+  if(briefcheckGereed){
+    if(r.briefcheck?.beschikbaar){
+      const a=el('a','Download ontvangen brief');a.href='/api/beheer/marketing/briefcheck?id='+encodeURIComponent(r.id);a.download='';box.append(a);
+      box.append(knop('Verwijder tijdelijke brief',()=>api('/briefcheck','DELETE',{id:r.id})));
+    }else if(!r.stappen.geschikt){
+      box.append(knop('Maak briefchecklink',async()=>{
+        const link=await api('/briefcheck','POST',{id:r.id});
+        window.prompt('Kopieer deze tijdelijke link naar WhatsApp:',link.url);
+      }),knop('Trek briefchecklink in',()=>api('/briefcheck','DELETE',{id:r.id})));
+    }
   }
   const toegestaan=stappen.filter(s=>!r.stappen[s]&&({'brief-gevraagd':true,'brief-ontvangen':true,geschikt:r.stappen['brief-ontvangen'],aangemeld:r.stappen.geschikt,ingediend:r.stappen.aangemeld}[s]));
   for(const s of toegestaan)box.append(knop(s,()=>wijzig('stap',{stap:s})));
@@ -50,7 +61,7 @@ function acties(r,protocol){
 async function laden(){
   const q=new URLSearchParams(new FormData($('filters')));
   const d=await api('?'+q);$('inhoud').hidden=false;$('invoer').hidden=!d.magWijzigen;
-  $('integraties').textContent=(d.metaGereed?'Meta API geconfigureerd':'Meta API nog niet geconfigureerd')+' · '+(d.whatsappGereed?'WhatsApp webhook geconfigureerd (nog geen verzendfunctie)':'WhatsApp webhook uitgeschakeld')+(d.telnyxTestGereed?' · Telnyx testconfiguratie aanwezig':' · Telnyx test uitgeschakeld')+(d.laatsteImport?' · Laatste import: '+d.laatsteImport.op+' ('+d.laatsteImport.rijen+' rijen)':'');
+  $('integraties').textContent=(d.metaGereed?'Meta API geconfigureerd':'Meta API nog niet geconfigureerd')+' · '+(d.whatsappGereed?'WhatsApp webhook geconfigureerd (nog geen verzendfunctie)':'WhatsApp webhook uitgeschakeld')+(d.telnyxTestGereed?' · Telnyx testconfiguratie aanwezig':' · Telnyx test uitgeschakeld')+(d.briefcheckGereed?' · Briefcheck geconfigureerd':' · Briefcheck uitgeschakeld')+(d.laatsteImport?' · Laatste import: '+d.laatsteImport.op+' ('+d.laatsteImport.rijen+' rijen)':'');
   $('meta-import').hidden=!(d.metaGereed&&d.magImporteren);
   const g=d.groepen, som=k=>g.reduce((a,r)=>a+(r[k]||0),0);
   const betaald=g.filter(r=>['meta','google'].includes(r.bron));
@@ -64,7 +75,7 @@ async function laden(){
     Object.entries(r.redenen).map(([k,v])=>k+': '+v).join(', ')
   ])));
   $('leads').replaceChildren(tabel(['Intake-ID','Datum','Bron / ad-ID','Procedure','Stappen','Afsluiting','Aanmeldlink','Dossier','Acties'],d.intakes.map(r=>[
-    r.id,r.dag,r.bron+' / '+(r.adId||'onbekend'),r.procedure,stappen.filter(s=>r.stappen[s]).join(' · '),r.gesloten?.reden||'open',r.linkId?(r.stappen.aangemeld?'Gebruikt':'Aangemaakt'):'—', (r.dossierReferentie||'—')+(r.dossierStatus?' · '+r.dossierStatus:''), d.magWijzigen?acties(r,d.protocol):'—'
+    r.id,r.dag,r.bron+' / '+(r.adId||'onbekend'),r.procedure,stappen.filter(s=>r.stappen[s]).join(' · '),r.gesloten?.reden||'open',r.linkId?(r.stappen.aangemeld?'Gebruikt':'Aangemaakt'):'—', (r.dossierReferentie||'—')+(r.dossierStatus?' · '+r.dossierStatus:''), d.magWijzigen?acties(r,d.protocol,d.briefcheckGereed):'—'
   ])));
 }
 $('filters').onsubmit=e=>{e.preventDefault();mutatie(()=>{});};
