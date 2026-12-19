@@ -107,7 +107,7 @@
      Alleen op een breed scherm: op een telefoon vult de lade het hele scherm en
      is opzijschuiven zinloos; daar sluit je hem met de kruisknop.
   */
-  @media (min-width: 1100px) {
+  @media (min-width: 1480px) {
     .lade-open .beheer { padding-right: 648px; transition: padding-right .15s ease; }
     /* De lijst staat er nu naast in plaats van eronder, dus hij hoeft ook niet
        meer afgeschermd te worden. Sluiten gaat met de kruisknop of met Escape. */
@@ -166,17 +166,50 @@
   .venster .melding--fout { background: var(--rood-100); border-color: var(--rood-600); color: var(--rood-600); }
   .verborgen { display: none !important; }
 
+
+  .beheerbalk .balk__inhoud { max-width: 1440px; height:auto; min-height:64px; flex-wrap:wrap; padding-block:10px; }
+  .beheerbalk nav a[aria-current="page"] { background:var(--blauw-100); color:var(--blauw-600); font-weight:700; }
+  .beheer { max-width:1440px; }
+  .tabel-omhulsel { max-width:100%; }
+  .tabel-omhulsel table.tabel { min-width:850px; }
+  .gegevens dd { overflow-wrap:anywhere; min-width:0; }
+  .lade { overscroll-behavior:contain; }
+  .lade__kop { position:sticky; top:-1px; background:var(--vlak); z-index:1; padding-block:6px; }
+  @media(max-width:720px) {
+    .beheerbalk nav { width:100%; margin-left:0; flex-wrap:wrap; gap:4px; }
+    .beheerbalk:not(.balk--met-menu) nav a.nav-secundair { display:flex; }
+    .beheerbalk nav a { min-height:40px; padding:9px 10px; font-size:.82rem; }
+    .beheerbalk nav a.balk-weg-op-klein { display:none!important; }
+    .beheer { padding:18px 14px 50px; }
+    .inlogvak { margin:28px 14px; padding:20px; max-width:400px; }
+    .kop-rij { gap:12px; }
+    .kop-rij .rechts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .kop-rij .rechts>* { min-height:44px; text-align:center; }
+    .kengetallen { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .kengetal { padding:13px 10px; }
+    .filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .filters #zoek { grid-column:1/-1; }
+    .filters input[type="text"],.filters select { max-width:none; width:100%; min-width:0; font-size:16px; }
+    .tab { min-height:44px; padding:9px 10px; font-size:.87rem; }
+    .lade { width:100%; padding:16px; }
+    .lade .knop { min-height:44px; }
+    .brieftekst { overflow-wrap:anywhere; }
+    .venster { max-height:calc(100dvh - 24px); overflow:auto; }
+    .venster input,.venster select { font-size:16px; }
+  }
+  @media(min-width:429px) and (max-width:720px) { .inlogvak { margin:28px auto; } }
 </style>
 </head>
 <body>
 
-<header class="balk">
+<header class="balk beheerbalk">
   <div class="omhulsel balk__inhoud">
     <a class="merk" href="/" aria-label="NuBeslist, naar de startpagina">
             <span class="merk__woord">NuBeslist<span class="merk__punt" aria-hidden="true"></span></span>
       <span class="label-chip" style="margin-left:6px">Beheer</span>
     </a>
-    <nav id="balk-nav">
+    <nav id="balk-nav" aria-label="Beheeromgeving">
+      <a href="/beheer" aria-current="page">Dossiers</a>
       <a class="nav-secundair balk-weg-op-klein" href="/">Naar de site</a>
       <a class="nav-secundair" href="/cijfers">Cijfers</a>
       <a class="nav-secundair" href="/marketing">Marketing &amp; Intake</a>
@@ -414,3 +447,4 @@
 <script type="module" src="/assets/menu.js"></script>
 </body>
 </html>
+
