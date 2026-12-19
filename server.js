@@ -10,6 +10,7 @@
 
 import http from 'node:http';
 import { LEADS, KOSTEN, dagVan, nieuweIntake, werkIntakeBij, zetDagkosten, vatSamen } from './src/marketing.js';
+import { briefConfig, maakBriefLink, controleerBriefLink, ontvangBrief, haalBrief, verwijderBrief, voegOntvangstToe, RECEIPTS } from './src/marketing-briefcheck.js';
 import { telnyxConfig, ontvangTelnyx, agentStap } from './src/marketing-telnyx.js';
 import { IMPORTS, metaConfig, importeerMeta, whatsappConfig, verifieerChallenge, ontvangWhatsApp, projecteerDossiers, INTAKE_VRAGEN, intakeVolgende, registreerIntakeKeuze } from './src/marketing-integraties.js';
 import { timingSafeEqual } from 'node:crypto';
@@ -250,6 +251,25 @@ async function publiekeApi(req, res, url) {
       // rest pas na toestemming, en niet op pagina's met een formulier.
       GOOGLE_TAG_ID: process.env.GOOGLE_TAG_ID || '',
     });
+  }
+
+  // No tokens in URLs, no third-party tracking on the brief-check page.
+  if(url.pathname==='/api/marketing-briefcheck'){
+    const config=briefConfig(opslag);
+    if(!config||process.env.MARKETING_INTAKE!=='1'||BEHEER_OPEN||!opslag.duurzaam)return stuurFout(res,404,'Onbekend API-pad.');
+    if(req.method!=='POST')return stuurFout(res,405,'Methode niet toegestaan.');
+    res.setHeader('Referrer-Policy','no-referrer');
+    const limiet=briefBegrenzer.controleer(clientIp(req));
+    if(!limiet.toegestaan)return stuurFout(res,429,'Probeer later opnieuw.');
+    try{
+      const body=await leesJsonBody(req,2600000);
+      if(body.actie==='controle')return stuurJson(res,200,await controleerBriefLink(opslag,body.token));
+      if(body.actie==='upload')return stuurJson(res,201,await ontvangBrief(opslag,config,body));
+      return stuurFout(res,400,'Ongeldige actie.');
+    }catch(err){
+      const status=[400,404,409,413].includes(err.statuscode)?err.statuscode:503;
+      return stuurFout(res,status,status===503?'De brief kon niet worden opgeslagen. Probeer later opnieuw.':err.message);
+    }
   }
 
   if (url.pathname === '/api/catalogus' && req.method === 'GET') {
@@ -1245,7 +1265,7 @@ async function beheerApi(req, res, url) {
 
 
   // Afzonderlijke, opt-in marketingmodule. Geen toegang via publiek API-pad.
-  if (url.pathname === '/api/beheer/marketing' || url.pathname === '/api/beheer/marketing/intakes' || url.pathname === '/api/beheer/marketing/kosten' || url.pathname === '/api/beheer/marketing/link' || url.pathname === '/api/beheer/marketing/meta-import' || url.pathname === '/api/beheer/marketing/intake-preview' || url.pathname === '/api/beheer/marketing/intake-actie' || url.pathname === '/api/beheer/marketing/agent-preview') {
+  if (url.pathname === '/api/beheer/marketing' || url.pathname === '/api/beheer/marketing/intakes' || url.pathname === '/api/beheer/marketing/kosten' || url.pathname === '/api/beheer/marketing/link' || url.pathname === '/api/beheer/marketing/meta-import' || url.pathname === '/api/beheer/marketing/intake-preview' || url.pathname === '/api/beheer/marketing/intake-actie' || url.pathname === '/api/beheer/marketing/agent-preview' || url.pathname === '/api/beheer/marketing/briefcheck') {
     res.setHeader('Cache-Control', 'no-store');
     if (process.env.MARKETING_INTAKE !== '1' || BEHEER_OPEN || !opslag.duurzaam) {
       return stuurFout(res, 503, 'Marketing & Intake is niet geactiveerd of de opslag/sessie is niet geschikt.');
@@ -1254,9 +1274,9 @@ async function beheerApi(req, res, url) {
       if (url.pathname === '/api/beheer/marketing' && req.method === 'GET') {
         const tot = url.searchParams.get('tot') || dagVan();
         const vanaf = url.searchParams.get('vanaf') || dagVan(new Date(Date.now() - 29 * 86400000));
-        const intakes = projecteerDossiers(await opslag.rijen(LEADS), await opslag.rijen(V_AANMELDLINKS), await opslag.haalAlle());
+        const intakes = projecteerDossiers(voegOntvangstToe(await opslag.rijen(LEADS), await opslag.rijen(RECEIPTS)), await opslag.rijen(V_AANMELDLINKS), await opslag.haalAlle());
         return stuurJson(res, 200, { ...vatSamen(intakes, await opslag.rijen(KOSTEN), vanaf, tot), magWijzigen: magWijzigen(ik),
-          metaGereed: Boolean(metaConfig()), magImporteren: magBeheren(ik), laatsteImport: await opslag.rij(IMPORTS,'meta'), whatsappGereed: Boolean(whatsappConfig()), telnyxTestGereed: Boolean(telnyxConfig()), protocol: INTAKE_VRAGEN });
+          metaGereed: Boolean(metaConfig()), magImporteren: magBeheren(ik), laatsteImport: await opslag.rij(IMPORTS,'meta'), whatsappGereed: Boolean(whatsappConfig()), telnyxTestGereed: Boolean(telnyxConfig()), briefcheckGereed: Boolean(briefConfig(opslag)), protocol: INTAKE_VRAGEN });
       }
       if (url.pathname === '/api/beheer/marketing/agent-preview' && req.method === 'POST') {
         const body = await leesJsonBody(req);
@@ -1274,6 +1294,24 @@ async function beheerApi(req, res, url) {
         return stuurJson(res,200,await importeerMeta(opslag,metaConfig(),body));
       }
       if (!magWijzigen(ik)) return stuurFout(res, 403, 'Je mag alleen meekijken.');
+      if(url.pathname==='/api/beheer/marketing/briefcheck'){
+        const config=briefConfig(opslag);
+        if(!config)return stuurFout(res,503,'Briefcheck is niet geconfigureerd.');
+        if(req.method==='GET'){
+          const file=await haalBrief(opslag,config,url.searchParams.get('id'));
+          res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="uwv-brief.'+file.ext+'"','Content-Length':file.buffer.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+          return res.end(file.buffer);
+        }
+        const body=await leesJsonBody(req);
+        if(req.method==='POST'){
+          const base=process.env.SITE_URL;
+          let origin;try{origin=new URL(base);if(origin.protocol!=='https:'||origin.username||origin.password)throw Error();}catch{return stuurFout(res,503,'Stel eerst de vaste HTTPS SITE_URL in.');}
+          const link=await maakBriefLink(opslag,body.id);
+          return stuurJson(res,201,{url:origin.origin+'/briefcheck#'+link.token,verlooptOp:link.verlooptOp});
+        }
+        if(req.method==='DELETE')return stuurJson(res,200,await verwijderBrief(opslag,body.id));
+        return stuurFout(res,405,'Methode niet toegestaan.');
+      }
       if (req.method === 'POST' && url.pathname === '/api/beheer/marketing/intake-actie') {
         const body = await leesJsonBody(req);
         return stuurJson(res,200,await registreerIntakeKeuze(opslag,String(body.id||''),body.keuze));
@@ -1293,6 +1331,11 @@ async function beheerApi(req, res, url) {
       }
       if (req.method === 'PATCH' && url.pathname === '/api/beheer/marketing/intakes') {
         const body = await leesJsonBody(req);
+        if(body.actie==='stap'&&body.stap==='geschikt'){
+          const r=await opslag.rij(LEADS,String(body.id||''));
+          const o=r&&await opslag.rij(RECEIPTS,r.id);
+          if(o&&!r.gesloten&&!r.stappen['brief-ontvangen'])await werkIntakeBij(opslag,r.id,{actie:'stap',stap:'brief-ontvangen'},new Date(o.ontvangenOp));
+        }
         if(body.actie === 'stap' && body.stap === 'ingediend'){
           const r = await opslag.rij(LEADS,String(body.id||''));
           if(r && !r.stappen.aangemeld && !r.gesloten){
@@ -2182,6 +2225,7 @@ const PAGINAS = {
   '/beheer': 'beheer.html',
   '/cijfers': 'cijfers.html',
   '/marketing': 'marketing.html',
+  '/briefcheck': 'briefcheck.html',
   // Zelfcontrole van de keten. Bewust zonder login bereikbaar: hij is juist
   // bedoeld voor het moment waarop de rest het niet doet.
   '/diagnose': 'diagnose.html',
