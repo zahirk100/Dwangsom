@@ -32,6 +32,19 @@ test('local HTTP integration: real login + TOTP, isolated intake, signed webhook
     const setup=await req('/api/beheer/tweefactor/start','POST',{});
     assert.equal(setup.status,200);const {geheim}=await setup.json();
     assert.equal((await req('/api/beheer/tweefactor/bevestig','POST',{code:codeVoor(geheim)})).status,200);
+    // Manual-only production path: no provider credentials or activation needed.
+    delete process.env.MARKETING_INTAKE;
+    const manual=await req('/api/beheer/marketing');
+    assert.equal(manual.status,200);
+    const readiness=await manual.json();
+    assert.equal(readiness.whatsappGereed,false);
+    assert.equal(readiness.telnyxTestGereed,false);
+    assert.equal(readiness.metaGereed,false);
+    assert.equal(readiness.briefcheckGereed,false);
+    assert.equal((await req('/api/beheer/marketing/meta-import','POST',{})).status,503);
+    process.env.MARKETING_INTAKE='0';
+    assert.equal((await req('/api/beheer/marketing')).status,503);
+    delete process.env.MARKETING_INTAKE;
     const nieuw=await req('/api/beheer/marketing/intakes','POST',{bron:'meta',adId:'456'});
     assert.equal(nieuw.status,201);const {id}=await nieuw.json();
     const protocol=await req('/api/beheer/marketing/intake-actie','POST',{id,keuze:'wia-aanvraag'});
@@ -42,6 +55,7 @@ test('local HTTP integration: real login + TOTP, isolated intake, signed webhook
     const link=await req('/api/beheer/marketing/link','POST',{id});assert.equal(link.status,201);
     assert((await link.json()).url.includes('/aanmelden?t='));
     assert.equal((await req('/api/beheer/marketing')).status,200);
+    process.env.MARKETING_INTAKE='1';
     const raw=JSON.stringify({object:'whatsapp_business_account',entry:[{changes:[{field:'messages',value:{metadata:{phone_number_id:'123'},messages:[{from:'31600000000',id:'msg-test',referral:{source_type:'ad',source_id:'456'}}]}}]}]});
     const sig='sha256='+createHmac('sha256','test-secret').update(raw).digest('hex');
     const webhook=()=>fetch(base+'/api/whatsapp-webhook',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-Signature-256':sig},body:raw});
