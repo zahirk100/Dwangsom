@@ -1,37 +1,83 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Marketing &amp; Intake | NuBeslist</title><meta name="robots" content="noindex, nofollow">
-<link rel="icon" href="/merk.svg"><link rel="stylesheet" href="/assets/stijl.css">
+<meta name="theme-color" content="#ffffff"><link rel="icon" href="/merk.svg"><link rel="stylesheet" href="/assets/stijl.css">
 <style>
-main{max-width:1180px;margin:auto;padding:28px 18px 70px} h2{margin:28px 0 12px}
-.filters,.velden{display:flex;flex-wrap:wrap;gap:12px;align-items:end} label{display:grid;gap:4px;font-size:.88rem}
-input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--rand,#cbd5e1);border-radius:8px;background:var(--vlak,#fff);color:inherit}
-button{cursor:pointer;font-weight:600} button:disabled{opacity:.5;cursor:default}
-.primary{background:#1d548c;color:white;border-color:#1d548c}
-.panel{border:1px solid var(--rand,#cbd5e1);padding:16px;border-radius:12px;margin:12px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.metric{font-size:1.55rem;font-weight:750}.muted{color:var(--tekst-zacht,#64748b);font-size:.88rem}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:800px}td,th{padding:10px 8px;text-align:left;border-bottom:1px solid var(--rand,#cbd5e1)}th{white-space:nowrap}td{vertical-align:top}
-#error{color:#a12727} #bericht{min-height:1.4em} .acties{display:flex;flex-wrap:wrap;gap:6px;min-width:210px}
+[hidden]{display:none!important}
+body{background:var(--papier,#f3f7fd)}
+.beheerbalk .balk__inhoud{max-width:1440px;height:auto;min-height:64px;flex-wrap:wrap;padding-block:10px}
+.beheerbalk nav a[aria-current="page"]{background:var(--blauw-100);color:var(--blauw-600);font-weight:700}
+main{max-width:1440px;margin:auto;padding:28px 24px 70px;min-width:0}
+h1{font-size:clamp(1.7rem,2.4vw,2.4rem);margin-bottom:5px}
+h2{font-size:1.3rem;margin:0 0 8px}h3{font-size:1.05rem;margin-bottom:12px}
+.kop{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:20px}
+.kop p{margin:0}.filters,.velden{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:.86rem;font-weight:600;min-width:0}
+input,select,button{font:inherit;padding:10px 12px;border:1px solid var(--rand-sterk,#cbd5e1);border-radius:8px;background:var(--vlak,#fff);color:inherit;min-width:0;max-width:100%;min-height:44px}
+input[type="date"]{width:100%;min-width:0}button{cursor:pointer;font-weight:650}button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--actie-donker,#0b7f73);color:white;border-color:var(--actie-donker,#0b7f73)}
+button:hover:not(:disabled){filter:brightness(.96)} :focus-visible{outline:3px solid var(--blauw-500,#4fb3f6);outline-offset:3px}
+.panel{background:var(--vlak,#fff);border:1px solid var(--rand,#cbd5e1);padding:18px;border-radius:14px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.metric{font-size:clamp(1.25rem,2.6vw,1.9rem);font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.2}
+.metric-label{color:var(--tekst-zacht);font-size:.83rem;margin-top:8px}
+.muted{color:var(--tekst-zacht,#56628f);font-size:.88rem}
+.section{margin:22px 0;min-width:0}.section>p{margin-bottom:14px}
+.invoer-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+.velden{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.velden .primary{grid-column:1/-1;justify-self:start}
+.scroll{overflow-x:auto;min-width:0;background:#fff;border:1px solid var(--rand);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:.83rem;min-width:850px}
+td,th{padding:10px;text-align:left;border-bottom:1px solid var(--rand,#cbd5e1);overflow-wrap:anywhere;vertical-align:top}
+th{font-size:.78rem;color:var(--tekst-zacht);font-weight:700;background:var(--blauw-50);white-space:normal}
+tr:last-child td{border-bottom:0} .ads-table td:nth-child(2){font-weight:700}
+.leads-table{min-width:970px}.leads-table td:first-child{max-width:155px}
+#error:not(:empty){background:var(--rood-100);border:1px solid var(--rood-600);padding:12px;border-radius:8px;color:var(--rood-600)}
+#bericht:not(:empty){color:var(--tekst-zacht);margin:8px 0}
+.acties{display:grid;gap:8px;min-width:180px}.acties button,.acties select{width:100%;font-size:.83rem;text-align:left;white-space:normal}
+.acties details{border:1px solid var(--rand);border-radius:8px;padding:8px;min-width:0}
+.acties details button{margin-top:5px}.acties summary,summary{cursor:pointer;font-weight:650}
+.lege-staat{padding:23px;margin:0;text-align:center;color:var(--tekst-zacht)}
+.hulpmiddelen{display:grid;gap:10px}.hulpmiddelen summary{font-size:1rem}
+.hulpmiddelen details>p:first-of-type{margin-top:12px}.hulpmiddelen form{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.hulpmiddelen form label{flex:1 1 220px}.hulpmiddelen button{margin:4px 0}
+#agent-reply{white-space:pre-wrap;overflow-wrap:anywhere}#preview button{margin:4px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.invoer-grid{grid-template-columns:1fr}}
+@media(max-width:720px){
+  .beheerbalk .balk__inhoud{gap:4px;padding-block:10px}.beheerbalk nav{width:100%;margin-left:0;gap:4px;flex-wrap:wrap}
+  .beheerbalk nav a{padding:9px 10px;min-height:40px;font-size:.82rem}
+  main{padding:20px 14px 50px}.kop{align-items:stretch;gap:14px}.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.filters button{grid-column:1/-1}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.grid .panel{padding:13px}.grid .panel:first-child{grid-column:1/-1}
+  .panel{padding:14px}.velden .primary{width:100%}input,select{font-size:16px}
+  .scroll{border:0;background:transparent;overflow:visible}
+  table,tbody,tr,td{display:block;width:100%;min-width:0!important;max-width:none!important}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  tbody{display:grid;gap:12px}tbody tr{border:1px solid var(--rand);border-radius:12px;background:#fff;padding:6px 12px}
+  td{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--rand);text-align:left}
+  td::before{content:attr(data-label);font-size:.78rem;font-weight:650;color:var(--tekst-zacht)}
+  td:first-child{display:block;font-weight:700;font-size:.96rem}td:first-child::before{display:block;margin-bottom:3px}
+  td:last-child{border-bottom:0}.acties{min-width:0}.leads-table td:last-child{display:block}.leads-table td:last-child::before{display:block;margin-bottom:8px}
+}
+@media(max-width:380px){.velden{grid-template-columns:1fr}}
 </style></head><body>
-<header class="balk"><div class="omhulsel balk__inhoud"><a class="merk" href="/beheer"><span class="merk__woord">NuBeslist<span class="merk__punt" aria-hidden="true"></span></span></a><nav><a href="/beheer">Dossiers</a> · <a href="/cijfers">Cijfers</a></nav></div></header>
-<main><h1>Marketing &amp; Intake</h1>
-<p class="muted">Interne registratie. Noteer hier geen namen, telefoonnummers, medische gegevens of chatteksten.</p>
-<form id="filters" class="filters"><label>Vanaf<input name="vanaf" type="date" required></label><label>Tot en met<input name="tot" type="date" required></label><button class="primary">Bekijken</button></form>
-<p id="error" role="alert"></p><p id="bericht" role="status"></p>
+<header class="balk beheerbalk"><div class="omhulsel balk__inhoud"><a class="merk" href="/beheer"><span class="merk__woord">NuBeslist<span class="merk__punt" aria-hidden="true"></span></span></a><nav aria-label="Beheeromgeving"><a href="/beheer">Dossiers</a><a href="/marketing" aria-current="page">Marketing &amp; Intake</a><a href="/cijfers">Cijfers</a></nav></div></header>
+<main><div class="kop"><div><h1>Marketing &amp; Intake</h1><p class="muted">Van WhatsApp-gesprek tot ingediend dossier.</p></div>
+<form id="filters" class="filters"><label>Vanaf<input name="vanaf" type="date" required></label><label>Tot en met<input name="tot" type="date" required></label><button class="primary">Bekijken</button></form></div>
+<p id="error" role="alert"></p><p id="bericht" role="status"></p><p id="login-link" hidden><a class="knop knop--primair" href="/beheer">Inloggen in beheer</a></p>
 <section id="inhoud" hidden>
-<div id="metrics" class="grid"></div>
-<div class="panel"><h3>Integraties</h3><p id="integraties" class="muted"></p><button id="meta-import" hidden>Meta-dagkosten ophalen voor gekozen periode</button><p class="muted">Ophalen is alleen-lezen bij Meta. Kies maximaal 31 dagen tot en met gisteren. Alleen vooraf geselecteerde NuBeslist-campagnes worden geïmporteerd.</p></div>
-<div class="panel"><h3>WhatsApp-agent testen</h3><p class="muted">Gebruik uitsluitend verzonnen berichten. Deze simulatie verstuurt en bewaart niets.</p><div id="agent-reply" aria-live="polite"></div><form id="agent-form"><label>Testbericht <input name="invoer" maxlength="500" required></label><button>Simuleer bericht</button></form><button id="agent-reset" type="button">Opnieuw beginnen</button></div>
-<div class="panel"><h3>Intakeprotocol testen</h3><p class="muted">Simulatie: geen berichten verzonden, geen klantgegevens opgeslagen.</p><div id="preview"></div><button id="preview-start">Start simulatie</button></div>
-<h2>Advertentieprestaties</h2><p class="muted">Intakes gestart in de gekozen periode, met hun tot nu toe geregistreerde uitkomsten. Kosten zijn alleen de ingevoerde dagkosten; ontbrekende dagen kunnen de CPA onderschatten. Geen gerandomiseerde vergelijking.</p>
-<div id="ads" class="scroll"></div>
-<div id="invoer" hidden>
-<h2>Registreren</h2>
+<div id="metrics" class="grid" aria-label="Kerncijfers"></div>
+<div id="invoer" class="section" hidden><h2>Registreren</h2><p class="muted">Noteer geen namen, telefoonnummers, medische gegevens of chatteksten in deze module.</p>
+<div class="invoer-grid">
 <div class="panel"><h3>Nieuw gesprek</h3><form id="lead" class="velden">
-<label>Datum gesprek<input name="dag" type="date" required></label><label>Kanaal<select name="bron"></select></label><label>Advertentie-ID (optioneel)<input name="adId" inputmode="numeric" pattern="[0-9]{1,32}" maxlength="32"></label><label>Procedure<select name="procedure"></select></label><button class="primary">Gesprek registreren</button></form></div>
-<div class="panel"><h3>Dagkosten per advertentie</h3><form id="kosten" class="velden"><label>Datum<input name="dag" type="date" required></label><label>Kanaal<select name="bron"><option>meta</option><option>google</option></select></label><label>Advertentie-ID<input name="adId" required inputmode="numeric" pattern="[0-9]{1,32}"></label><label>Bedrag in euro<input name="euro" required type="number" min="0" max="1000000" step=".01"></label><button class="primary">Dagkosten opslaan</button></form><p class="muted">Dezelfde datum en advertentie overschrijven de bestaande dagkosten; geen dubbele telling. Voer alleen bedragen in EUR in.</p></div>
+<label>Datum gesprek<input name="dag" type="date" required></label><label>Kanaal<select name="bron"></select></label><label>Advertentie-ID (optioneel)<input name="adId" list="wia-ads" inputmode="numeric" pattern="[0-9]{1,32}" maxlength="32" placeholder="Onbekend"></label><label>Procedure<select name="procedure"></select></label><button class="primary">Gesprek registreren</button></form></div>
+<div class="panel"><h3>Dagkosten per advertentie</h3><form id="kosten" class="velden"><label>Datum<input name="dag" type="date" required></label><label>Kanaal<select name="bron"><option>meta</option><option>google</option></select></label><label>Advertentie-ID<input name="adId" list="wia-ads" required inputmode="numeric" pattern="[0-9]{1,32}" maxlength="32"></label><label>Bedrag in euro<input name="euro" required type="number" min="0" max="1000000" step=".01"></label><button class="primary">Dagkosten opslaan</button></form><p class="muted" style="margin:10px 0 0">Dezelfde datum en advertentie overschrijven eerdere dagkosten.</p></div>
+</div><datalist id="wia-ads"><option value="120256591479810191" label="C1 – Beslisdatum"></option><option value="120256591479930191" label="C2 – Bewustwording"></option><option value="120256591480100191" label="C4 – Eigen regie"></option></datalist>
 </div>
-<h2>Intakes</h2><p class="muted">Geschiktheid en indiening worden pas geregistreerd na menselijke controle. Een aanmeldlink aanmaken is nog geen ontvangen aanmelding.</p><div id="leads" class="scroll"></div>
+<section class="section"><h2>Intakes</h2><p class="muted">Geschiktheid en indiening worden pas na menselijke controle geregistreerd. Een aanmeldlink aanmaken is nog geen ontvangen aanmelding.</p><div id="leads" class="scroll"></div></section>
+<section class="section"><h2>Advertentieprestaties</h2><p class="muted">Intakes gestart in de gekozen periode, met de tot nu toe geregistreerde uitkomsten. Kosten zijn alleen de ingevoerde dagkosten; ontbrekende dagen kunnen de CPA onderschatten.</p><div id="ads" class="scroll"></div></section>
+<section class="section hulpmiddelen"><h2>Integraties en testomgeving</h2>
+<details class="panel"><summary>Integraties</summary><p id="integraties" class="muted"></p><button id="meta-import" hidden>Meta-dagkosten ophalen voor gekozen periode</button><p class="muted">Ophalen is alleen-lezen bij Meta. Kies maximaal 31 dagen tot en met gisteren. Alleen vooraf geselecteerde NuBeslist-campagnes worden geïmporteerd.</p></details>
+<details class="panel"><summary>WhatsApp-agent testen</summary><p class="muted">Gebruik uitsluitend verzonnen berichten. Deze simulatie verstuurt en bewaart niets.</p><div id="agent-reply" aria-live="polite"></div><form id="agent-form"><label>Testbericht <input name="invoer" maxlength="500" required></label><button>Simuleer bericht</button></form><button id="agent-reset" type="button">Opnieuw beginnen</button></details>
+<details class="panel"><summary>Intakeprotocol testen</summary><p class="muted">Simulatie: geen berichten verzonden, geen klantgegevens opgeslagen.</p><div id="preview"></div><button id="preview-start">Start simulatie</button></details></section>
 </section></main>
 <script type="module" src="/assets/marketing.js"></script></body></html>
