@@ -27,3 +27,5 @@ Standaard uitgeschakeld. Uitsluitend in een geïsoleerde testomgeving met duurza
 - Preview moet eigen duurzame database en beheerlogin hebben. Geen echte cliëntgegevens. Alleen servervariabelen gebruiken; geen secrets in repository.
 
 Medewerkers kunnen het vaste protocol per intake doorlopen: gekozen procedure en overdracht worden geregistreerd. De getoonde suggesties zijn niet verzonden; brief ontvangen/opgevraagd en juridische geschiktheid vereisen afzonderlijke bevestiging. De AI/LLM-laag volgt pas met expliciet toegestane gegevensverwerking en tests.
+
+Optionele schedulerroute /api/taken/marketing-meta: MARKETING_META_AUTO=1 en afzonderlijk MARKETING_CRON_SECRET vereist. Haalt de laatste zeven volledige dagen op om late aanpassingen te verwerken. Er is bewust geen Vercel-cron toegevoegd; plan de route pas na bevestiging van preview, account en productieconfiguratie. Een lokale HTTP-test met een tijdelijke database, echte beheerlogin en TOTP, intake, aanmeldlink en ondertekende webhook slaagt. Deze test simuleert geen provider- of Vercel-netwerkverkeer.
