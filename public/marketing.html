@@ -22,6 +22,7 @@ button{cursor:pointer;font-weight:600} button:disabled{opacity:.5;cursor:default
 <section id="inhoud" hidden>
 <div id="metrics" class="grid"></div>
 <div class="panel"><h3>Integraties</h3><p id="integraties" class="muted"></p><button id="meta-import" hidden>Meta-dagkosten ophalen voor gekozen periode</button><p class="muted">Ophalen is alleen-lezen bij Meta. Kies maximaal 31 dagen tot en met gisteren. Alleen vooraf geselecteerde NuBeslist-campagnes worden geïmporteerd.</p></div>
+<div class="panel"><h3>WhatsApp-agent testen</h3><p class="muted">Gebruik uitsluitend verzonnen berichten. Deze simulatie verstuurt en bewaart niets.</p><div id="agent-reply" aria-live="polite"></div><form id="agent-form"><label>Testbericht <input name="invoer" maxlength="500" required></label><button>Simuleer bericht</button></form><button id="agent-reset" type="button">Opnieuw beginnen</button></div>
 <div class="panel"><h3>Intakeprotocol testen</h3><p class="muted">Simulatie: geen berichten verzonden, geen klantgegevens opgeslagen.</p><div id="preview"></div><button id="preview-start">Start simulatie</button></div>
 <h2>Advertentieprestaties</h2><p class="muted">Intakes gestart in de gekozen periode, met hun tot nu toe geregistreerde uitkomsten. Kosten zijn alleen de ingevoerde dagkosten; ontbrekende dagen kunnen de CPA onderschatten. Geen gerandomiseerde vergelijking.</p>
 <div id="ads" class="scroll"></div>
