@@ -10,6 +10,7 @@
 
 import http from 'node:http';
 import { LEADS, KOSTEN, dagVan, nieuweIntake, werkIntakeBij, zetDagkosten, vatSamen } from './src/marketing.js';
+import { telnyxConfig, ontvangTelnyx, agentStap } from './src/marketing-telnyx.js';
 import { IMPORTS, metaConfig, importeerMeta, whatsappConfig, verifieerChallenge, ontvangWhatsApp, projecteerDossiers, INTAKE_VRAGEN, intakeVolgende, registreerIntakeKeuze } from './src/marketing-integraties.js';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
@@ -1244,7 +1245,7 @@ async function beheerApi(req, res, url) {
 
 
   // Afzonderlijke, opt-in marketingmodule. Geen toegang via publiek API-pad.
-  if (url.pathname === '/api/beheer/marketing' || url.pathname === '/api/beheer/marketing/intakes' || url.pathname === '/api/beheer/marketing/kosten' || url.pathname === '/api/beheer/marketing/link' || url.pathname === '/api/beheer/marketing/meta-import' || url.pathname === '/api/beheer/marketing/intake-preview' || url.pathname === '/api/beheer/marketing/intake-actie') {
+  if (url.pathname === '/api/beheer/marketing' || url.pathname === '/api/beheer/marketing/intakes' || url.pathname === '/api/beheer/marketing/kosten' || url.pathname === '/api/beheer/marketing/link' || url.pathname === '/api/beheer/marketing/meta-import' || url.pathname === '/api/beheer/marketing/intake-preview' || url.pathname === '/api/beheer/marketing/intake-actie' || url.pathname === '/api/beheer/marketing/agent-preview') {
     res.setHeader('Cache-Control', 'no-store');
     if (process.env.MARKETING_INTAKE !== '1' || BEHEER_OPEN || !opslag.duurzaam) {
       return stuurFout(res, 503, 'Marketing & Intake is niet geactiveerd of de opslag/sessie is niet geschikt.');
@@ -1255,7 +1256,12 @@ async function beheerApi(req, res, url) {
         const vanaf = url.searchParams.get('vanaf') || dagVan(new Date(Date.now() - 29 * 86400000));
         const intakes = projecteerDossiers(await opslag.rijen(LEADS), await opslag.rijen(V_AANMELDLINKS), await opslag.haalAlle());
         return stuurJson(res, 200, { ...vatSamen(intakes, await opslag.rijen(KOSTEN), vanaf, tot), magWijzigen: magWijzigen(ik),
-          metaGereed: Boolean(metaConfig()), magImporteren: magBeheren(ik), laatsteImport: await opslag.rij(IMPORTS,'meta'), whatsappGereed: Boolean(whatsappConfig()), protocol: INTAKE_VRAGEN });
+          metaGereed: Boolean(metaConfig()), magImporteren: magBeheren(ik), laatsteImport: await opslag.rij(IMPORTS,'meta'), whatsappGereed: Boolean(whatsappConfig()), telnyxTestGereed: Boolean(telnyxConfig()), protocol: INTAKE_VRAGEN });
+      }
+      if (url.pathname === '/api/beheer/marketing/agent-preview' && req.method === 'POST') {
+        const body = await leesJsonBody(req);
+        if(typeof body.invoer !== 'string'||body.invoer.length>500)return stuurFout(res,400,'Gebruik maximaal 500 fictieve tekens.');
+        return stuurJson(res,200,agentStap(body.staat,body.invoer,body.media===true));
       }
       if (url.pathname === '/api/beheer/marketing/intake-preview' && req.method === 'POST') {
         const body = await leesJsonBody(req);
@@ -2105,6 +2111,28 @@ export async function apiHandler(req, res) {
     }catch{return stuurFout(res,503,'Meta-import niet voltooid; opnieuw proberen.');}
   }
 
+  // Telnyx Coexistence pilot: test contact only, no production ingestion.
+  if (url.pathname === '/api/telnyx-whatsapp-webhook') {
+    const config=telnyxConfig();
+    if(!config||process.env.MARKETING_INTAKE!=='1'||BEHEER_OPEN||!opslag.duurzaam)return stuurFout(res,404,'Onbekend API-pad.');
+    if(req.method!=='POST')return stuurFout(res,405,'Methode niet toegestaan.');
+    try{
+      const stukken=[];let lengte=0;
+      if(!req.readableEnded)for await(const stuk of req){
+        const b=Buffer.isBuffer(stuk)?stuk:Buffer.from(stuk);
+        lengte+=b.length;if(lengte>256*1024)return stuurFout(res,413,'Verzoek is te groot.');
+        stukken.push(b);
+      }
+      const raw=Buffer.concat(stukken);
+      if(!raw.length)return stuurFout(res,400,'Ruwe webhookbytes ontbreken.');
+      await ontvangTelnyx(opslag,raw,req.headers,config);
+      return stuurTekst(res,200,'OK');
+    }catch(err){
+      const status=[400,403].includes(err.statuscode)?err.statuscode:503;
+      return stuurFout(res,status,status===403?'Onbevoegd.':'Webhook kon niet worden verwerkt.');
+    }
+  }
+
   // Fail closed on pre-parsed objects: the Meta signature is on exact bytes.
   if (url.pathname === '/api/whatsapp-webhook') {
     const config = whatsappConfig();
@@ -2266,3 +2294,4 @@ if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   });
 }
+
