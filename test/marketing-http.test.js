@@ -21,6 +21,9 @@ test('local HTTP integration: real login + TOTP, isolated intake, signed webhook
     let cookie='';
     const req=(url,method='GET',body)=>fetch(base+url,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
     assert.equal((await req('/api/beheer/marketing')).status,401);
+    assert.equal((await req('/api/beheer/marketing/briefcheck?id=fake')).status,401);
+    assert.equal((await req('/api/marketing-briefcheck','POST',{actie:'controle',token:'fake'})).status,404);
+    assert.equal((await req('/briefcheck')).status,200);
     assert.equal((await req('/api/taken/marketing-meta')).status,404);
     const email='admin@example.invalid',wachtwoord='Fictieve-Test-2026!a';
     const admin=await req('/api/beheer/eerste-beheerder','POST',{email,naam:'Test',wachtwoord});
