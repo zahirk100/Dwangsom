@@ -221,6 +221,7 @@ async function publiekeApi(req, res, url) {
       // niet herkent, en kom je na het inloggen meteen weer op het inlogscherm.
       // Lokaal valt dat nooit op, want daar is er één proces.
       sessiegeheim: !sessiegeheimOntbreekt,
+      marketingHandmatig: process.env.MARKETING_INTAKE !== '0' && !BEHEER_OPEN && opslag.duurzaam && !sessiegeheimOntbreekt,
       gestartOp: GESTART_OP,
       tijd: new Date().toISOString(),
     });
@@ -1264,10 +1265,11 @@ async function beheerApi(req, res, url) {
     : stuurFout(res, 403, 'Je account mag alleen meekijken, niet wijzigen.'));
 
 
-  // Afzonderlijke, opt-in marketingmodule. Geen toegang via publiek API-pad.
+  // Handmatige marketingmodule uitsluitend achter medewerkerlogin + tweede factor.
+  // Externe koppelingen blijven expliciet opt-in.
   if (url.pathname === '/api/beheer/marketing' || url.pathname === '/api/beheer/marketing/intakes' || url.pathname === '/api/beheer/marketing/kosten' || url.pathname === '/api/beheer/marketing/link' || url.pathname === '/api/beheer/marketing/meta-import' || url.pathname === '/api/beheer/marketing/intake-preview' || url.pathname === '/api/beheer/marketing/intake-actie' || url.pathname === '/api/beheer/marketing/agent-preview' || url.pathname === '/api/beheer/marketing/briefcheck') {
     res.setHeader('Cache-Control', 'no-store');
-    if (process.env.MARKETING_INTAKE !== '1' || BEHEER_OPEN || !opslag.duurzaam) {
+    if (process.env.MARKETING_INTAKE === '0' || BEHEER_OPEN || !opslag.duurzaam || sessiegeheimOntbreekt) {
       return stuurFout(res, 503, 'Marketing & Intake is niet geactiveerd of de opslag/sessie is niet geschikt.');
     }
     try {
@@ -1276,7 +1278,7 @@ async function beheerApi(req, res, url) {
         const vanaf = url.searchParams.get('vanaf') || dagVan(new Date(Date.now() - 29 * 86400000));
         const intakes = projecteerDossiers(voegOntvangstToe(await opslag.rijen(LEADS), await opslag.rijen(RECEIPTS)), await opslag.rijen(V_AANMELDLINKS), await opslag.haalAlle());
         return stuurJson(res, 200, { ...vatSamen(intakes, await opslag.rijen(KOSTEN), vanaf, tot), magWijzigen: magWijzigen(ik),
-          metaGereed: Boolean(metaConfig()), magImporteren: magBeheren(ik), laatsteImport: await opslag.rij(IMPORTS,'meta'), whatsappGereed: Boolean(whatsappConfig()), telnyxTestGereed: Boolean(telnyxConfig()), briefcheckGereed: Boolean(briefConfig(opslag)), protocol: INTAKE_VRAGEN });
+          metaGereed: process.env.MARKETING_INTAKE === '1' && Boolean(metaConfig()), magImporteren: magBeheren(ik), laatsteImport: await opslag.rij(IMPORTS,'meta'), whatsappGereed: process.env.MARKETING_INTAKE === '1' && Boolean(whatsappConfig()), telnyxTestGereed: process.env.MARKETING_INTAKE === '1' && Boolean(telnyxConfig()), briefcheckGereed: process.env.MARKETING_INTAKE === '1' && Boolean(briefConfig(opslag)), protocol: INTAKE_VRAGEN });
       }
       if (url.pathname === '/api/beheer/marketing/agent-preview' && req.method === 'POST') {
         const body = await leesJsonBody(req);
@@ -1289,6 +1291,7 @@ async function beheerApi(req, res, url) {
         return stuurJson(res,200,{staat,...INTAKE_VRAGEN[staat]});
       }
       if (url.pathname === '/api/beheer/marketing/meta-import' && req.method === 'POST') {
+        if(process.env.MARKETING_INTAKE !== '1')return stuurFout(res,503,'Meta-import is niet geactiveerd.');
         if (!magBeheren(ik)) return stuurFout(res,403,'Alleen een beheerder kan Meta-kosten importeren.');
         const body = await leesJsonBody(req);
         return stuurJson(res,200,await importeerMeta(opslag,metaConfig(),body));
@@ -1296,7 +1299,7 @@ async function beheerApi(req, res, url) {
       if (!magWijzigen(ik)) return stuurFout(res, 403, 'Je mag alleen meekijken.');
       if(url.pathname==='/api/beheer/marketing/briefcheck'){
         const config=briefConfig(opslag);
-        if(!config)return stuurFout(res,503,'Briefcheck is niet geconfigureerd.');
+        if(process.env.MARKETING_INTAKE !== '1'||!config)return stuurFout(res,503,'Briefcheck is niet geconfigureerd.');
         if(req.method==='GET'){
           const file=await haalBrief(opslag,config,url.searchParams.get('id'));
           res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="uwv-brief.'+file.ext+'"','Content-Length':file.buffer.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
