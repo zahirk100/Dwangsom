@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, generateKeyPairSync, sign } from 'node:crypto';
 import { codeVoor } from '../src/totp.js';
 
 test('local HTTP integration: real login + TOTP, isolated intake, signed webhook',async()=>{
@@ -11,6 +11,9 @@ test('local HTTP integration: real login + TOTP, isolated intake, signed webhook
   // Explicitly prevent access to any remotely configured database.
   for(const key of ['KV_REST_API_URL','KV_REST_API_TOKEN','UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN','REDIS_REST_URL','REDIS_REST_TOKEN','VERCEL','AWS_LAMBDA_FUNCTION_NAME','BEHEER_OPEN'])delete process.env[key];
   Object.assign(process.env,{DATA_DIR:dataDir,SESSIE_GEHEIM:randomBytes(32).toString('hex'),MARKETING_INTAKE:'1',MARKETING_WHATSAPP_WEBHOOK:'1',WHATSAPP_PHONE_ID:'123',WHATSAPP_APP_SECRET:'test-secret',WHATSAPP_VERIFY_TOKEN:'test-verifier',WHATSAPP_PSEUDONYM_KEY:randomBytes(32).toString('hex')});
+  const keys=generateKeyPairSync('ed25519');
+  Object.assign(process.env,{MARKETING_TELNYX_WEBHOOK:'1',TELNYX_WHATSAPP_NUMBER:'+15550100001',TELNYX_TEST_RECIPIENT:'+15550100002',TELNYX_WEBHOOK_PUBLIC_KEY:keys.publicKey.export({type:'spki',format:'der'}).subarray(-32).toString('base64')});
+  delete process.env.MARKETING_TELNYX_TEST_SEND;
   const mod=await import('../server.js');
   const server=await mod.start(0);
   try{
@@ -40,6 +43,13 @@ test('local HTTP integration: real login + TOTP, isolated intake, signed webhook
     const sig='sha256='+createHmac('sha256','test-secret').update(raw).digest('hex');
     const webhook=()=>fetch(base+'/api/whatsapp-webhook',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-Signature-256':sig},body:raw});
     assert.equal((await webhook()).status,200);assert.equal((await webhook()).status,200);
+    const sim=await req('/api/beheer/marketing/agent-preview','POST',{staat:'nieuw',invoer:'Hallo'});
+    assert.equal(sim.status,200);assert.equal((await sim.json()).staat,'procedure');
+    const t=String(Math.floor(Date.now()/1000));
+    const telraw=JSON.stringify({data:{event_type:'message.received',payload:{id:'test-telnyx',direction:'inbound',type:'WHATSAPP',from:{phone_number:'+15550100002'},to:[{phone_number:'+15550100001'}],body:{type:'text',text:{body:'fictief'}}}}});
+    const telheaders={'Content-Type':'application/json','telnyx-timestamp':t,'telnyx-signature-ed25519':sign(null,Buffer.from(t+'|'+telraw),keys.privateKey).toString('base64')};
+    assert.equal((await fetch(base+'/api/telnyx-whatsapp-webhook',{method:'POST',headers:telheaders,body:telraw})).status,200);
+    assert.equal((await fetch(base+'/api/telnyx-whatsapp-webhook',{method:'POST',headers:telheaders,body:telraw+' '})).status,403);
     const data=await (await req('/api/beheer/marketing')).json();
     assert.equal(data.intakes.length,2);
     assert(!JSON.stringify(data).includes('31600000000'));
@@ -47,3 +57,4 @@ test('local HTTP integration: real login + TOTP, isolated intake, signed webhook
     await new Promise(resolve=>server.close(resolve));await rm(dataDir,{recursive:true,force:true});
   }
 });
+
