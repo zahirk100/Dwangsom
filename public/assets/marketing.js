@@ -24,12 +24,19 @@ async function api(path='',method='GET',body){
 }
 function knop(tekst,actie){const b=el('button',tekst);b.type='button';b.onclick=()=>mutatie(actie);return b;}
 async function mutatie(actie){if(bezig)return;bezig=true;$('error').textContent='';$('bericht').textContent='Bezig…';try{await actie();await laden();}catch(e){$('error').textContent=e.message;}finally{bezig=false;if($('bericht').textContent==='Bezig…')$('bericht').textContent='Gereed.';}}
-function acties(r){
+function acties(r,protocol){
   const box=el('div');box.className='acties';
   const wijzig=(actie,extra={})=>api('/intakes','PATCH',{id:r.id,actie,...extra});
   const p=el('select');p.setAttribute('aria-label','Procedure');opties(p,procedures);p.value=r.procedure;
   p.onchange=()=>mutatie(()=>wijzig('procedure',{procedure:p.value}));box.append(p);
   if(r.gesloten){box.append(knop('Heropen',()=>wijzig('heropen')));return box;}
+  const vraag=protocol?.[r.intakeStaat||'start'];
+  if(vraag){
+    const veld=el('details');const summary=el('summary',r.overdracht?'Overdracht aan medewerker':'Intakeprotocol');
+    veld.append(summary,el('p',vraag.tekst));
+    for(const keuze of vraag.keuzes)veld.append(knop(keuze,()=>api('/intake-actie','POST',{id:r.id,keuze})));
+    box.append(veld);
+  }
   const toegestaan=stappen.filter(s=>!r.stappen[s]&&({'brief-gevraagd':true,'brief-ontvangen':true,geschikt:r.stappen['brief-ontvangen'],aangemeld:r.stappen.geschikt,ingediend:r.stappen.aangemeld}[s]));
   for(const s of toegestaan)box.append(knop(s,()=>wijzig('stap',{stap:s})));
   if(r.stappen.geschikt&&!r.linkId)box.append(knop('Maak aanmeldlink',async()=>{
@@ -43,6 +50,8 @@ function acties(r){
 async function laden(){
   const q=new URLSearchParams(new FormData($('filters')));
   const d=await api('?'+q);$('inhoud').hidden=false;$('invoer').hidden=!d.magWijzigen;
+  $('integraties').textContent=(d.metaGereed?'Meta API geconfigureerd':'Meta API nog niet geconfigureerd')+' · '+(d.whatsappGereed?'WhatsApp webhook geconfigureerd (nog geen verzendfunctie)':'WhatsApp webhook uitgeschakeld')+(d.laatsteImport?' · Laatste import: '+d.laatsteImport.op+' ('+d.laatsteImport.rijen+' rijen)':'');
+  $('meta-import').hidden=!(d.metaGereed&&d.magImporteren);
   const g=d.groepen, som=k=>g.reduce((a,r)=>a+(r[k]||0),0);
   const betaald=g.filter(r=>['meta','google'].includes(r.bron));
   const onbekend=betaald.some(r=>r.centen==null);
@@ -54,11 +63,22 @@ async function laden(){
     ...['brieven','geschikt','ingediend'].map(k=>euro(r.centen!=null&&r[k]?r.centen/r[k]:null)),
     Object.entries(r.redenen).map(([k,v])=>k+': '+v).join(', ')
   ])));
-  $('leads').replaceChildren(tabel(['Intake-ID','Datum','Bron / ad-ID','Procedure','Stappen','Afsluiting','Aanmeldlink','Acties'],d.intakes.map(r=>[
-    r.id,r.dag,r.bron+' / '+(r.adId||'onbekend'),r.procedure,stappen.filter(s=>r.stappen[s]).join(' · '),r.gesloten?.reden||'open',r.linkId?'Aangemaakt':'—', d.magWijzigen?acties(r):'—'
+  $('leads').replaceChildren(tabel(['Intake-ID','Datum','Bron / ad-ID','Procedure','Stappen','Afsluiting','Aanmeldlink','Dossier','Acties'],d.intakes.map(r=>[
+    r.id,r.dag,r.bron+' / '+(r.adId||'onbekend'),r.procedure,stappen.filter(s=>r.stappen[s]).join(' · '),r.gesloten?.reden||'open',r.linkId?(r.stappen.aangemeld?'Gebruikt':'Aangemaakt'):'—', (r.dossierReferentie||'—')+(r.dossierStatus?' · '+r.dossierStatus:''), d.magWijzigen?acties(r,d.protocol):'—'
   ])));
 }
 $('filters').onsubmit=e=>{e.preventDefault();mutatie(()=>{});};
 $('lead').onsubmit=e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.target));mutatie(()=>api('/intakes','POST',body));};
 $('kosten').onsubmit=e=>{e.preventDefault();const {euro,...body}=Object.fromEntries(new FormData(e.target));mutatie(()=>api('/kosten','PUT',{...body,centen:Math.round(Number(euro)*100)}));};
+$('meta-import').onclick=()=>mutatie(async()=>{
+  const periode=Object.fromEntries(new FormData($('filters')));
+  const result=await api('/meta-import','POST',periode);
+  $('bericht').textContent=result.rijen+' advertentiedagen geïmporteerd. Controleer volledigheid met Ads Manager.';
+});
+async function preview(body={}){
+  const r=await api('/intake-preview','POST',body);
+  const p=$('preview');p.replaceChildren(el('p',r.tekst));
+  for(const keuze of r.keuzes)p.append(knop(keuze,()=>preview({staat:r.staat,keuze})));
+}
+$('preview-start').onclick=()=>mutatie(()=>preview());
 laden().catch(e=>{$('error').textContent=e.message;});
