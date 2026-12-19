@@ -97,7 +97,7 @@ function nieuwToken() {
 export async function maakAanmeldlink(
   opslag,
   {
-    notitie = '', door = '', soort = 'aanmelding', zaak = null, contact = null,
+    notitie = '', door = '', soort = 'aanmelding', zaak = null, contact = null, marketingIntakeId = null,
     geldigMs = GELDIG_MS,
   } = {},
 ) {
@@ -112,6 +112,7 @@ export async function maakAanmeldlink(
   const nu = new Date();
   const rij = {
     id: hash(token),
+    ...(marketingIntakeId ? { marketingIntakeId } : {}),
     soort: geldigeLinksoort(soort),
     // Wat de medewerker in het gesprek al heeft genoteerd. Dit is geen geheim
     // en geen gegeven van de aanvrager: het is de zaak zelf, en hoe meer

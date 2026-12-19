@@ -333,6 +333,41 @@ export class RedisOpslag {
     ]);
   }
 
+  // Private TTL keys, without an unbounded index. Compare-and-set is atomic
+  // across serverless instances. Only used by the gated marketing modules.
+  async marketingTemp(soort, id) {
+    const [waarde] = await this.#roep([['GET', 'dws:marketing:temp:'+soort+':'+id]]);
+    return waarde ? JSON.parse(waarde) : null;
+  }
+
+  async marketingCAS(soort, id, verwacht, volgende, ttlSec, ontvangst = null) {
+    const key = 'dws:marketing:temp:'+soort+':'+id;
+    const script = `
+      local old=redis.call('GET',KEYS[1])
+      if old then
+        if ARGV[1]=='' or cjson.decode(old).rev~=ARGV[1] then return 0 end
+      elseif ARGV[1]~='' then return 0 end
+      if ARGV[4]~='' and ARGV[2]~='' then
+        local lead=redis.call('GET',KEYS[4])
+        if not lead then return 0 end
+        local l=cjson.decode(lead)
+        if l.gesloten and l.gesloten~=cjson.null then return 0 end
+      end
+      if ARGV[2]=='' then redis.call('DEL',KEYS[1])
+      else redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3]) end
+      if ARGV[4]~='' then
+        redis.call('SET',KEYS[2],ARGV[4])
+        redis.call('SADD',KEYS[3],ARGV[5])
+      end
+      return 1
+    `;
+    const [uit] = await this.#roep([['EVAL',script,4,key,
+      SLEUTEL_RIJ+'marketing_brief_receipts:'+id,SLEUTEL_RIJ_INDEX+'marketing_brief_receipts',SLEUTEL_RIJ+'marketing_intakes:'+id,
+      verwacht||'',volgende?JSON.stringify(volgende):'',String(ttlSec),
+      ontvangst?JSON.stringify(ontvangst):'',id]]);
+    return Number(uit)===1;
+  }
+
   // ------------------------------------------------------------ tellers ---
 
   /**
@@ -445,3 +480,4 @@ export class GeheugenOpslag {
 
   async wisMetingen(dag) { delete (this.metingen || {})[dag]; }
 }
+
